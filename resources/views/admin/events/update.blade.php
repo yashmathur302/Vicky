@@ -219,46 +219,26 @@
                             <div class="card-body">
 
 
-
-                                <!-- Cover Image -->
-
                                 <div class="form-group">
-
                                     <div class="d-flex justify-content-between align-items-center mb-2">
-
                                         <label for="cover_image" class="form-label fw-bold mb-0">Event Cover Image:</label>
-
-                                        <!-- Naya Accessor Check -->
-
                                         @if(!empty($event->cover_pic_url))
-
                                             <button type="button" class="btn btn-sm btn-info view-image-btn"
-
                                                 data-image="{{ $event->cover_pic_url }}?v={{ time() }}#">
-
                                                 <i class="fas fa-eye"></i> View
-
                                             </button>
-
                                         @endif
-
                                     </div>
 
-
-
-                                    <!-- Added data-allowed-file-extensions aur naya Accessor use kiya -->
-
-                                    <input type="file" id="cover_image" name="cover_image" class="dropify" accept="image/*"
-
+                                    <!-- accept me specifically extensions daale gaye hain -->
+                                    <input type="file" id="cover_image" name="cover_image" class="dropify" 
+                                        accept=".png,.jpg,.jpeg,.webp" 
                                         data-allowed-file-extensions="png jpg jpeg webp"
-
                                         @if(!empty($event->cover_pic_url))
-
                                             data-default-file="{{ $event->cover_pic_url }}?v={{ time() }}##.png"
-
                                         @endif />
-
-                                    <div id="custom_error_cover_image" class="text-danger small fw-bold mt-1 d-none"></div>
+                                    
+                                    <!-- Yahan se custom_error_cover_image wala DIV completely HATA diya gaya hai -->
                                     <input type="hidden" name="remove_cover_image" id="remove_cover_image" value="0">
 
                                     <div class="upload-progress-container d-none mt-2">
@@ -267,70 +247,26 @@
                                         </div>
                                         <div class="text-center small fw-bold text-muted mt-1 upload-status-text">Starting upload...</div>
                                     </div>
-
                                 </div>
 
 
 
                                 <!-- START DATE & TIME -->
-
                                 <div class="row mt-3">
-
                                     <div class="col-md-12"><label class="form-label fw-bold mb-1">Start Date & Time <span
-
                                                 class="text-danger">*</span></label></div>
-
                                     <div class="col-md-6">
-
                                         <div class="form-group pt-0">
-
                                             <div class="input-group">
-
                                                 <input type="text" class="form-control global-datepicker" name="start_date" placeholder="DD/MM/YYYY"
-
                                                     value="{{ $event->start_at ? $event->start_at->format('d/m/Y') : '' }}"
-
                                                     data-start-date="0d" autocomplete="off" required>
-
                                                 <span class="input-group-text calendar-icon" style="cursor: pointer;">
-
                                                     <i class="fas fa-calendar-alt"></i>
-
                                                 </span>
-
                                             </div>
-
                                         </div>
-
                                     </div>
-
-                                    {{-- <div class="col-md-6">
-                                        <div class="form-group pt-0">
-                                            <div class="input-group">
-                                                <input type="text" class="form-control custom-timepicker" name="start_time"
-                                                    placeholder="HH:MM"
-                                                    value="{{ $event->start_at ? $event->start_at->format('H:i') : '' }}"
-                                                    autocomplete="off" required>
-                                                <span class="input-group-text" style="cursor: pointer;">
-                                                    <i class="fas fa-clock"></i>
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div> --}}
-
-                                    {{-- <div class="col-md-6">
-
-                                        <div class="form-group pt-0">
-
-                                            <input type="time" class="form-control" name="start_time"
-
-                                                value="{{ $event->start_at ? $event->start_at->format('H:i') : '' }}"
-
-                                                required>
-
-                                        </div>
-
-                                    </div> --}}
 
                                     <div class="col-md-6">
                                         <div class="form-group pt-0">
@@ -347,68 +283,24 @@
                                     </div>
 
                                 </div>
-
-
 
                                 <!-- END DATE & TIME -->
-
                                 <div class="row mt-2">
-
                                     <div class="col-md-12"><label class="form-label fw-bold mb-1">End Date & Time</label>
-
                                     </div>
-
                                     <div class="col-md-6">
-
                                         <div class="form-group pt-0">
-
                                             <div class="input-group">
-
                                                 <input type="text" class="form-control global-datepicker" name="end_date"
-
                                                     placeholder="DD/MM/YYYY"
-
                                                     value="{{ $event->end_at ? $event->end_at->format('d/m/Y') : '' }}"
-
                                                     data-start-date="0d" autocomplete="off" required>
-
                                                 <span class="input-group-text calendar-icon" style="cursor: pointer;">
-
                                                     <i class="fas fa-calendar-alt"></i>
-
                                                 </span>
-
                                             </div>
-
                                         </div>
-
                                     </div>
-
-                                    {{-- <div class="col-md-6">
-                                        <div class="form-group pt-0">
-                                            <div class="input-group">
-                                                <input type="text" class="form-control custom-timepicker" name="end_time"
-                                                    placeholder="HH:MM"
-                                                    value="{{ $event->end_at ? $event->end_at->format('H:i') : '' }}"
-                                                    autocomplete="off" required>
-                                                <span class="input-group-text" style="cursor: pointer;">
-                                                    <i class="fas fa-clock"></i>
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div> --}}
-
-                                    {{-- <div class="col-md-6">
-
-                                        <div class="form-group pt-0">
-
-                                            <input type="time" class="form-control" name="end_time"
-
-                                                value="{{ $event->end_at ? $event->end_at->format('H:i') : '' }}">
-
-                                        </div>
-
-                                    </div> --}}
 
                                     <div class="col-md-6">
                                         <div class="form-group pt-0">
@@ -423,39 +315,22 @@
                                             </div>
                                         </div>
                                     </div>
-
                                 </div>
-
-
 
                                 <div class="form-group mt-3">
-
                                     <label for="description">Event Description</label>
-
                                     <textarea class="form-control" id="description" name="description"
-
                                         rows="5">{{ $event->description }}</textarea>
-
                                 </div>
-
                             </div>
-
-
 
                             <div class="card-action text-end">
-
                                 <button type="submit" class="btn btn-success" id="submitBtn">Update Event</button>
-
                                 <a href="{{ route('admin.events.list') }}" class="btn btn-danger">Cancel</a>
-
                             </div>
-
                         </div>
-
                     </div>
-
                 </div>
-
             </form>
 
         </div>

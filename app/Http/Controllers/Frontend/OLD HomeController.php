@@ -8,6 +8,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Follower;
+use App\Models\Post;
+use App\Models\PostLike;
+use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
 {
@@ -17,13 +20,23 @@ class HomeController extends Controller
     {
         $user = Auth::user();
 
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
         // "People you may know"
-        // TODO (functionality phase): accepted friends aur blocked users bhi hatana.
-        $suggestions = User::query()
+        // (functionality phase): accepted friends aur blocked users bhi hatana.
+        $userId = $user->getAuthIdentifier();
+
+        // $suggestions = User::query()
+        $suggestions = User::with('userInfo')
             ->where('user_role', 'user')
             ->where('is_banned', false)
-            ->whereKeyNot($user->getKey())
-            ->whereNotIn('id', Follower::where('follower_id', $user->getKey())->select('following_id'))
+            ->whereKeyNot($userId)
+            ->whereNotIn('id', Follower::where('follower_id', $userId)->select('following_id'))
+
+            // ->whereKeyNot($user->getKey())
+            // ->whereNotIn('id', Follower::where('follower_id', $user->getKey())->select('following_id'))
             ->latest('id')
             ->limit(5)
             ->get(['id', 'name', 'username']);
@@ -31,30 +44,117 @@ class HomeController extends Controller
         return view('frontend.home', compact('user', 'suggestions'));
     }
 
-    // Infinite scroll endpoint: agle posts ka rendered HTML + next cursor (JSON)
     public function feed(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'cursor' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'cursor' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $offset = (int) ($data['cursor'] ?? 0);
 
-        // TEMP: sample data. Functionality phase me yahan Post query aayegi
-        // (cursorPaginate + with() + withCount() + privacy checks).
-        $all   = $this->samplePosts();
-        $slice = array_slice($all, $offset, self::PAGE_SIZE);
+        $userId = Auth::id();
+        $friendIds = []; 
+
+        // $postsQuery = Post::with(['user', 'media'])
+        $postsQuery = Post::with(['user.userInfo', 'media'])
+            ->whereHas('user', function ($q) {
+                    $q->whereNull('deleted_at')->where('is_banned', false);
+                })
+            ->where(function($query) use ($userId, $friendIds) {
+                $query->where('privacy', 'public')
+                      ->orWhere('user_id', $userId)
+                      ->orWhere(function($q) use ($friendIds) {
+                          $q->where('privacy', 'friends')
+                            ->whereIn('user_id', $friendIds);
+                      });
+            })
+            ->latest('id')
+            ->skip($offset)
+            ->take(self::PAGE_SIZE)
+            ->get();
+
+        $postIds = $postsQuery->pluck('id');
+
+        // 1. Current user ke reactions ek hi query me fetch karein
+        $userReactions = PostLike::whereIn('post_id', $postIds)
+            ->where('user_id', $userId)
+            ->pluck('likes_type', 'post_id');
+
+        // 2. Har post ke active reactions ka breakdown ek hi query me fetch karein
+        $reactionStats = PostLike::whereIn('post_id', $postIds)
+            ->whereHas('user', function ($q) {
+                $q->whereNull('deleted_at')->where('is_banned', false);
+            })
+            ->select('post_id', 'likes_type', DB::raw('count(*) as total'))
+            ->groupBy('post_id', 'likes_type')
+            ->orderByDesc('total')
+            ->get()
+            ->groupBy('post_id');
 
         $html = '';
-        foreach ($slice as $post) {
-            $html .= view('frontend.partials.post-card', ['post' => $post])->render();
+        foreach ($postsQuery as $post) {
+            $formattedMedia = [];
+            $formattedDoc = null;
+
+            foreach ($post->media as $media) {
+                $fullUrl = asset('storage/posts/media/' . $media->media_url);
+
+                if ($media->media_type === 'document') {
+                    $formattedDoc = [
+                        'name' => basename($media->media_url), 
+                        'ext'  => pathinfo($media->media_url, PATHINFO_EXTENSION),
+                        'size' => 'Document', 
+                        'url'  => $fullUrl
+                    ];
+                } else {
+                    $formattedMedia[] = [
+                        'type' => $media->media_type,
+                        'url'  => $fullUrl
+                    ];
+                }
+            }
+
+            $postReactionGroup = $reactionStats->get($post->id, collect());
+            $countsMap = $postReactionGroup->pluck('total', 'likes_type')->map(fn($v) => (int) $v)->toArray();
+            $totalLikes = array_sum($countsMap);
+            $topReactions = array_slice(array_keys($countsMap), 0, 3);
+            $myReaction = $userReactions->get($post->id);
+
+            $formattedPost = [
+                'id'              => $post->id,
+                'author_id'       => $post->user_id,
+                'author'          => $post->user?->name ?? 'Unknown User',
+                'avatar'          => $post->user?->avatar_url ?: asset('frontend/images/default-avatar.svg'),
+                // 'author'          => $post->user->name,
+                // 'avatar'          => asset('frontend/images/default-avatar.svg'),
+                'time'            => $post->created_at->diffForHumans(),
+                'is_edited'       => ($post->created_at && $post->updated_at) 
+                                        ? $post->updated_at->gt($post->created_at) 
+                                        : false,
+                'audience'        => $post->privacy ?? 'public',
+                'text'            => $post->caption,
+                'feeling'         => $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
+                'location'        => $post->location_name,
+                'media'           => $formattedMedia,
+                'document'        => $formattedDoc,
+                'likes'           => $totalLikes,
+                'liked'           => !empty($myReaction),
+                'user_reaction'   => $myReaction,
+                'top_reactions'   => $topReactions,
+                'reaction_counts' => $countsMap,
+                'comments_count'  => $post->comments_count ?? 0,
+                'shares'          => $post->share_count ?? 0,
+                'comments'        => [],
+            ];
+
+            $html .= view('frontend.partials.post-card', ['post' => $formattedPost])->render();
         }
 
-        $next = $offset + count($slice);
+        $next = $postsQuery->count() === self::PAGE_SIZE ? $offset + self::PAGE_SIZE : null;
 
         return response()->json([
             'html'        => $html,
-            'next_cursor' => $next < count($all) ? $next : null,
+            'next_cursor' => $next,
         ]);
     }
 

@@ -58,24 +58,27 @@ class AuthController extends Controller
 
     private function updateLoginTracking(Request $request, User $user): void
     {
-        $clientInfo = ClientInfo::extract($request);
+        try {
+            $clientInfo = ClientInfo::extract($request);
+            $currentIp = $this->getRealIp($request);
 
-        $currentIp = $this->getRealIp($request);
-        $loginTime = now();
+            $user->ip_address = $currentIp;
+            $user->browser = $clientInfo['browser'];
+            $user->operating_system = $clientInfo['operating_system'];
+            $user->last_login = now();
+            $user->session = $request->session()->getId();
+            $user->save();
 
-        $user->ip_address = $currentIp;
-        $user->browser = $clientInfo['browser'];
-        $user->operating_system = $clientInfo['operating_system'];
-        $user->last_login = $loginTime;
-        $user->session = $request->session()->getId();
-        $user->save();
-
-        LoginHistory::create([
-            'user_id' => $user->id,
-            'ip_address' => $currentIp,
-            'browser' => $clientInfo['browser'],
-            'operating_system' => $clientInfo['operating_system'],
-        ]);
+            LoginHistory::create([
+                'user_id' => $user->id,
+                'ip_address' => $currentIp,
+                'browser' => $clientInfo['browser'],
+                'operating_system' => $clientInfo['operating_system'],
+            ]);
+        } catch (\Throwable $e) {
+            // EDGE CASE: Agar tracking fail ho jaye, toh user ka login crash nahi hona chahiye
+            SmartLog::throttledError('Login Tracking Failed: ' . $e->getMessage(), [], 60);
+        }
     }
 
     public function getRegister()
@@ -115,21 +118,19 @@ class AuthController extends Controller
             
             $user = User::withTrashed()
                 ->where(function($query) use ($request, $cleanEmail) {
-                    // email ki jagah email_hash check hoga
                     $query->where('email_hash', blind_hash($cleanEmail)) 
                           ->orWhere('username', $request->username);
                 })->first();
-            // Agar user mila aur wo deleted (trashed) hai, to restore karenge
             if ($user && $user->trashed()) {
-                // $user->account_status = 'active';
+                $user->account_status = 'active';
                 $user->restore();
             } else {
                 $user = new User();
             }
-            $user->name             = $request->name;
-            $user->email            = Str::lower($request->email);
-            $user->email_hash       = blind_hash(Str::lower($request->email));    
-            $user->username         = $request->username;
+            $user->name             = trim($request->name);
+            $user->email            = $cleanEmail;
+            $user->email_hash       = blind_hash($cleanEmail);
+            $user->username         = trim($request->username);
             $user->password         = Hash::make($request->password);
             $user->user_role        = 'user';
             $user->save(); 
@@ -180,21 +181,25 @@ class AuthController extends Controller
     public function postLogout(Request $request)
     {
         Auth::guard('web')->logout();
-        // $request->session()->regenerateToken();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return redirect()->route('login');
     }
 
     // EMAIL VERIFICATION LOGIC
     private function sendVerificationEmail(User $user)
     {
+        // NOTE: Abhi testing ke liye 1 minute hai. Production me ise increase kar denge!
         $verificationUrl = URL::temporarySignedRoute(
             'verification.verify',
             now()->addMinutes(1),
             ['id' => $user->id, 'hash' => sha1($user->email)]
         );
-
-        // 2. Send the actual email
-        Mail::to($user->email)->send(new VerifyUserEmail($user, $verificationUrl));
+        try {
+            Mail::to($user->email)->send(new VerifyUserEmail($user, $verificationUrl));
+        } catch (\Exception $e) {
+            SmartLog::throttledError('Verification Mail Failed to Send: ' . $e->getMessage(), [], 60);
+        }
     }
 
     public function verifyEmail(Request $request, $id, $hash)
@@ -208,7 +213,8 @@ class AuthController extends Controller
 
         // 2. Banned User Edge Case
         if ($user->is_banned) {
-            if (Auth::check()) {
+            // Fix: Sirf tabhi logout karein jab wahi banned user logged in ho. Admin ko logout na karein.
+            if (Auth::check() && Auth::id() == $user->id) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -223,13 +229,17 @@ class AuthController extends Controller
 
         // 4. One-Click / Single Use Condition
         if ($user->email_verified_at) {
-            
+            // ADMIN EDGE CASE FIX
             if (Auth::check()) {
-                Auth::logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+                if (Auth::user()->user_role === 'admin') {
+                    return redirect()->route('admin.dashboard')->with('success', 'This user email is already verified.');
+                }
+                if (Auth::id() != $user->id) {
+                    Auth::logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+                }
             }
-
             return redirect()->route('login')->with('error', 'This verification link has already been used and is now expired.');
         }
 
@@ -237,27 +247,58 @@ class AuthController extends Controller
         $user->email_verified_at = now();
         $user->save();
 
-        // 6. Send Confirmation Email (Try-Catch block for safety)
+        // 6. Send Confirmation Email
         try {
             Mail::to($user->email)->send(new EmailVerifiedConfirmation($user));
         } catch (\Exception $e) {
             SmartLog::throttledError('Verification Confirmation Mail Failed: ' . $e->getMessage(), [], 60);
         }
 
-        // 7. Final Smart Redirect
-        $redirectRoute = Auth::check() ? 'home' : 'login';
-        return redirect()->route($redirectRoute)->with('success', 'Email verified successfully! You can now continue.');
+        // 7. Final Smart Redirect (Admin Protection included)
+        if (Auth::check()) {
+            if (Auth::id() == $user->id) {
+                return redirect()->route('home')->with('success', 'Email verified successfully! You can now continue.');
+            } elseif (Auth::user()->user_role === 'admin') {
+                return redirect()->route('admin.dashboard')->with('success', 'User email verified successfully!');
+            } else {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return redirect()->route('login')->with('success', 'Email verified successfully! Please log in to your account.');
+            }
+        }
+
+        return redirect()->route('login')->with('success', 'Email verified successfully! You can now continue.');
     }
 
     //Resend the verification email (Rate Limited via Route)
     public function resendVerificationEmail(Request $request)
     {
         $user = Auth::user();
+        
         if ($user->email_verified_at) {
             return response()->json(['message' => 'Your email is already verified.'], 400);
         }
-        $this->sendVerificationEmail($user);
-        return response()->json(['message' => 'Verification link sent to your email.']);
+
+        // SPAM PROTECTION: 60 Seconds Cooldown Limit
+        $cacheKey = 'resend_verification_cooldown_' . $user->id;
+        if (Cache::has($cacheKey)) {
+            $secondsRemaining = Cache::get($cacheKey) - now()->timestamp;
+            if ($secondsRemaining > 0) {
+                return response()->json(['message' => "Please wait {$secondsRemaining} seconds before requesting another email."], 429);
+            }
+        }
+
+        try {
+            $this->sendVerificationEmail($user);
+            
+            // Mail jane ke baad 60 seconds ka lock laga dein
+            Cache::put($cacheKey, now()->addSeconds(60)->timestamp, 60);
+            
+            return response()->json(['message' => 'Verification link sent to your email.']);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Failed to send verification email. Please try again later.'], 500);
+        }
     }
 
     // FORGOT PASSWORD FLOW
@@ -271,8 +312,10 @@ class AuthController extends Controller
         // 1. Rate Limiting Check
         $request->ensureIsNotRateLimited();
 
+        $cleanEmail = strtolower(trim($request->email));
+
         // 2. Target User Lookup
-        $user = User::where('email_hash', blind_hash($request->email))
+        $user = User::where('email_hash', blind_hash($cleanEmail))
                     ->where('user_role', 'user')
                     ->first();
 
@@ -296,7 +339,7 @@ class AuthController extends Controller
             // Generate Random Token
             $token = Str::random(64);
             DB::table('password_reset_tokens')->updateOrInsert(
-                ['email' => $request->email],
+                ['email' => $cleanEmail],
                 [
                     'token'      => Hash::make($token),
                     'created_at' => Carbon::now()
@@ -307,7 +350,7 @@ class AuthController extends Controller
             // 1. Password Reset URL
             $resetUrl = route('frontend.password.reset.index', [
                 'token' => $token,
-                'email' => $request->email
+                'email' => $cleanEmail
             ]);
 
             // 2. Report Unauthorized URL (Signed - 48 Hours)
@@ -331,12 +374,12 @@ class AuthController extends Controller
 
             // 3. Send Email
             try {
-                Mail::to($request->email)->send(
-                    new FrontendPasswordResetMail($user->name, $request->email, $resetUrl, $reportUrl)
+                Mail::to($user->email)->send(
+                    new FrontendPasswordResetMail($user->name, $cleanEmail, $resetUrl, $reportUrl)
                 );
             } catch (\Throwable $th) {
                 Log::error('Password Reset Mail Dispatch Failed: ' . $th->getMessage(), [
-                    'email' => $request->email,
+                    'email' => $cleanEmail,
                     'file'  => $th->getFile(),
                     'line'  => $th->getLine()
                 ]);
@@ -542,7 +585,7 @@ class AuthController extends Controller
         DB::table('password_reset_tokens')->where('email', $user->email)->delete();
 
         return response()->json([
-            'message'  => 'Security alert reported successfully. Pending password reset links have been cancelled.',
+            'message'  => 'Security alert reported successfully.',
             'redirect' => $redirectUrl
         ]);
     }

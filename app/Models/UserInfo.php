@@ -67,7 +67,8 @@ class UserInfo extends Model
             // Casting dates
             'dob'       => 'encrypted',
             'location'  => 'encrypted',
-            // 'website'   => 'encrypted',
+            'profile_picture' => 'encrypted',
+            'cover_image'     => 'encrypted',
         ];
     }
 
@@ -88,50 +89,42 @@ class UserInfo extends Model
 
     public function getProfilePicUrlAttribute()
     {
-        // Check if file exists based on our predictable naming convention
-        $path = 'uploads/users/profile/profile_' . $this->user_id . '.webp';
-        
-        if (file_exists(public_path($path))) {
-            return asset($path);
+        //$this->profile_picture call -> Laravel will automatically decrypt
+        if (!empty($this->profile_picture)) {
+            $path = 'uploads/users/profile/' . $this->profile_picture;
+            if (file_exists(public_path($path))) {
+                return asset($path);
+            }
         }
         return asset('uploads/users/profile/default.jpg'); // Fallback
     }
 
-    /**
-     * Dynamically generates the Cover Image URL based on User ID
-     */
     public function getCoverPicUrlAttribute()
     {
-        $path = 'uploads/users/cover/cover_' . $this->user_id . '.webp';
-        
-        if (file_exists(public_path($path))) {
-            return asset($path);
+        if (!empty($this->cover_image)) {
+            $path = 'uploads/users/cover/' . $this->cover_image;
+            if (file_exists(public_path($path))) {
+                return asset($path);
+            }
         }
-        return null; // No default cover needed usually
+        return null; 
     }
-
 
     // public function getProfilePicUrlAttribute()
     // {
-    //     // Wildcard search: folder me dhoondho koi aisi file jiske end me '_{user_id}.webp' ho
-    //     $files = glob(public_path('uploads/users/profile/*_' . $this->user_id . '.webp'));
-        
-    //     if (!empty($files)) {
-    //         // Agar file mil gayi, toh uska naam (basename) nikal kar URL bana do
-    //         $filename = basename($files[0]);
-    //         return asset('uploads/users/profile/' . $filename);
+    //     $path = 'uploads/users/profile/profile_' . $this->user_id . '.webp';
+    //     if (file_exists(public_path($path))) {
+    //         return asset($path);
     //     }
     //     return asset('uploads/users/profile/default.jpg'); // Fallback
     // }
 
     // public function getCoverPicUrlAttribute()
     // {
-    //     $files = glob(public_path('uploads/users/cover/*_' . $this->user_id . '.webp'));
-        
-    //     if (!empty($files)) {
-    //         $filename = basename($files[0]);
-    //         return asset('uploads/users/cover/' . $filename);
+    //     $path = 'uploads/users/cover/cover_' . $this->user_id . '.webp';
+    //     if (file_exists(public_path($path))) {
+    //         return asset($path);
     //     }
-    //     return null; // Fallback
+    //     return null;
     // }
 }

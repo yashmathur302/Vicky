@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
-use Illuminate\Http\Request;
 use Jenssegers\Agent\Agent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 
 final class ClientInfo
 {
@@ -235,51 +237,6 @@ final class ClientInfo
         ];
     }
 
-    // private static function resolveOperatingSystem(
-    //     ?string $platform,
-    //     ?string $platformVersion,
-    //     string $fallbackOs,
-    //     ?string $fallbackOsVersion
-    // ): array {
-    //     if (!$platform) {
-    //         return [
-    //             $fallbackOs,
-    //             $fallbackOsVersion,
-    //         ];
-    //     }
-
-    //     $platform = trim($platform);
-    //     $platformVersion = trim((string) $platformVersion);
-
-    //     if (strcasecmp($platform, 'Windows') === 0) {
-    //         $majorVersion = (int) explode('.', $platformVersion)[0];
-
-    //         if ($majorVersion >= 13) {
-    //             return [
-    //                 'Windows 11',
-    //                 $platformVersion,
-    //             ];
-    //         }
-
-    //         if ($majorVersion >= 1 && $majorVersion <= 10) {
-    //             return [
-    //                 'Windows 10',
-    //                 $platformVersion,
-    //             ];
-    //         }
-
-    //         return [
-    //             $fallbackOs !== 'Unknown OS' ? $fallbackOs : 'Windows',
-    //             $platformVersion ?: $fallbackOsVersion,
-    //         ];
-    //     }
-
-    //     return [
-    //         $platform,
-    //         $platformVersion ?: $fallbackOsVersion,
-    //     ];
-    // }
-
     private static function formatBrowser(
         string $name,
         ?string $version = null
@@ -290,22 +247,6 @@ final class ClientInfo
             ? $name
             : 'Unknown Browser';
     }
-
-    // private static function formatBrowser(
-    //     string $name,
-    //     ?string $version
-    // ): string {
-    //     $name = trim($name);
-    //     $version = trim((string) $version);
-
-    //     if ($name === '') {
-    //         return 'Unknown Browser';
-    //     }
-
-    //     return $version
-    //         ? $name . ' ' . $version
-    //         : $name;
-    // }
 
     private static function formatOperatingSystem(
         string $name,
@@ -318,22 +259,6 @@ final class ClientInfo
             : 'Unknown OS';
     }
 
-    // private static function formatOperatingSystem(
-    //     string $name,
-    //     ?string $version
-    // ): string {
-    //     $name = trim($name);
-    //     $version = trim((string) $version);
-
-    //     if ($name === '') {
-    //         return 'Unknown OS';
-    //     }
-
-    //     return $version
-    //         ? $name . ' ' . $version
-    //         : $name;
-    // }
-
 
 
     private static function cleanValue(?string $value): ?string
@@ -343,5 +268,56 @@ final class ClientInfo
         }
 
         return trim($value, " \t\n\r\0\x0B\"");
+    }
+    
+    public static function getRealIp(Request $request): string
+    {
+        $publicFlags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+    
+        $candidates = [
+            $request->header('CF-Connecting-IP'),
+            $request->header('X-Forwarded-For') ? trim(explode(',', $request->header('X-Forwarded-For'))[0]) : null,
+        ];
+    
+        foreach ($candidates as $candidate) {
+            if ($candidate && filter_var($candidate, FILTER_VALIDATE_IP, $publicFlags)) {
+                return $candidate;
+            }
+        }
+    
+        $ip = $request->ip();
+        
+        if (app()->isLocal() && in_array($ip, ['127.0.0.1', '::1'], true)) {
+            return Cache::remember('local_public_ip', 3600, function () {
+                try {
+                    $response = Http::timeout(2)->get('https://api.ipify.org');
+                    $publicIp = trim($response->body());
+    
+                    if ($response->successful() && filter_var($publicIp, FILTER_VALIDATE_IP)) {
+                        return $publicIp;
+                    }
+                } catch (\Throwable $e) {
+                    // Fallback below
+                }
+    
+                return '127.0.0.1';
+            });
+        }
+    
+        // Sirf Localhost (XAMPP) par testing ke liye Public IP fetch karein
+        // if (app()->isLocal() && in_array($ip, ['127.0.0.1', '::1'], true)) {
+        //     try {
+        //         $response = Http::timeout(2)->get('https://api.ipify.org');
+        //         $publicIp = trim($response->body());
+    
+        //         if ($response->successful() && filter_var($publicIp, FILTER_VALIDATE_IP)) {
+        //             return $publicIp;
+        //         }
+        //     } catch (\Throwable $e) {
+        //         // Internet off ya timeout hone par fallback niche return hoga
+        //     }
+        // }
+    
+        return $ip ?: '0.0.0.0';
     }
 }

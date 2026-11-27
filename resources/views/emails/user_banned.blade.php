@@ -7,7 +7,14 @@ We are writing to inform you that your account on {{ config('app.name') }} has b
 
 You will no longer be able to log in or access your account.
 
-If you believe this is a mistake, you can contact our support team.
+---
+
+### Believe this is a mistake?
+If you believe your account was suspended in error or due to unauthorized activity, you can submit a report for review:
+
+@component('mail::button', ['url' => $reportUrl ?? '#', 'color' => 'error'])
+Report / Appeal Suspension
+@endcomponent
 
 Thanks,<br>
 {{ config('app.name') }} Administration

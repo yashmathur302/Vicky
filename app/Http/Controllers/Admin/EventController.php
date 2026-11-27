@@ -16,12 +16,10 @@ use App\Models\Category;
 
 class EventController extends Controller
 {
-    //Time ke hisaab se automatically DB me status update hoga
     private function syncEventStatuses()
     {
         $now = Carbon::now();
 
-        // 1. Scheduled -> Ongoing (Agar start time aagaya hai aur end time bacha hai)
         Event::where('status', 'scheduled')
             ->where('start_at', '<=', $now)
             ->where(function ($query) use ($now) {
@@ -29,14 +27,13 @@ class EventController extends Controller
             })
             ->update(['status' => 'ongoing']);
 
-        // 2. Scheduled/Ongoing -> Completed (Agar end time nikal gaya hai)
         Event::whereIn('status', ['scheduled', 'ongoing'])
             ->whereNotNull('end_at')
             ->where('end_at', '<=', $now)
             ->update(['status' => 'completed']);
     }
 
-    // Events List Page Show Karega (With AJAX Filtering)
+    // Events List Page
     public function getList(Request $request)
     {
         $this->syncEventStatuses();
@@ -59,19 +56,15 @@ class EventController extends Controller
         return view('admin.events.list', compact('events', 'categories'));
     }
 
-    // Update Page (Form) Get Karega
+    // Get Update page
     public function getUpdate(Request $request, $id)
     {
 
         $this->syncEventStatuses();
         
         $event = Event::findOrFail($id);
-        $categories = Category::where('status', 'active')->get(); // Dropdown
-        $users = User::where('id', $event->user_id)->get();  // fetching only the creator of event
-
-        //fetching all users
-        // $users = User::whereNull('deleted_at')->orderBy('name', 'asc')->get();
-
+        $categories = Category::where('status', 'active')->get();
+        $users = User::where('id', $event->user_id)->get();
         
         return view('admin.events.update', compact('event', 'categories', 'users'));
     }
@@ -107,9 +100,6 @@ class EventController extends Controller
             $startAtString = $request->start_date . ' ' . $request->start_time;
             $startAt = Carbon::createFromFormat('d/m/Y H:i', $startAtString);
 
-            // ==========================================
-            // START TIME VALIDATION LOGIC ADDED HERE
-            // ==========================================
             // Check if user is changing a past event's time to another past time
             if ($startAt->isPast() && $startAt->format('Y-m-d H:i') != $event->start_at->format('Y-m-d H:i')) {
                 return response()->json(['message' => 'New event start time cannot be set in the past.'], 422);
@@ -125,15 +115,14 @@ class EventController extends Controller
                 }
             }
 
-            // Auto-Correct Status based on times
             $assignedStatus = $request->status;
             if ($assignedStatus !== 'cancelled') {
                 if ($endAt !== null && $endAt->isPast()) {
-                    $assignedStatus = 'completed'; // Agar end time past me hai, automatically completed
+                    $assignedStatus = 'completed';
                 } elseif ($startAt->isPast() && ($endAt === null || $endAt->isFuture())) {
-                    $assignedStatus = 'ongoing'; // Agar start ho chuka hai aur end nahi hua, automatically ongoing
+                    $assignedStatus = 'ongoing';
                 } elseif ($startAt->isFuture()) {
-                    $assignedStatus = 'scheduled'; // Agar start time future me hai, automatically scheduled
+                    $assignedStatus = 'scheduled';
                 }
             }
 
@@ -147,43 +136,29 @@ class EventController extends Controller
             $event->description   = $request->description;
             $event->start_at      = $startAt->format('Y-m-d H:i:s');
             $event->end_at        = $endAt ? $endAt->format('Y-m-d H:i:s') : null;
-
-            // Image Handle (Same as before)
-            // if ($request->remove_cover_image == 1) {
-            //     $oldFile = public_path("uploads/events/cover/event_cover_" . $event->id . ".webp");
-            //     if (file_exists($oldFile)) {
-            //         @unlink($oldFile);
-            //     }
-            // }
-
-            // if ($request->hasFile('cover_image')) {
-            //     $coverImgName = 'event_cover_' . $event->id . '.webp';
-            //     uploadFile('cover_image', 1200, 400, 'events/cover', null, null, $coverImgName);
-            // }
-
-            // Image Handle (Same logic as User Update)
+            
             if ($request->remove_cover_image == 1) {
                 $oldFile = public_path("uploads/events/cover/event_cover_" . $event->id . ".webp");
                 if (file_exists($oldFile)) {
                     @unlink($oldFile);
                 }
+                $event->cover_image = null; // Removed image, set DB field to null
             }
 
             if ($request->hasFile('cover_image')) {
                 $coverImgName = 'event_cover_' . $event->id . '.webp';
                 
-                // Edge Case Fix: Hard delete before overriding
                 $oldFile = public_path("uploads/events/cover/" . $coverImgName);
                 if (file_exists($oldFile)) {
                     @unlink($oldFile);
                 }
 
                 uploadFile('cover_image', 1200, 400, 'events/cover', null, null, $coverImgName);
+                $event->cover_image = $coverImgName; 
             }
 
-            $event->cover_image = null; 
-
             $event->save();
+            
             DB::commit();
 
             session()->flash('success', 'Event updated successfully.');

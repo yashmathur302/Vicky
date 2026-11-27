@@ -68,9 +68,6 @@
 
     {{-- GLOBAL ADMIN SCRIPTS --}}
     @php
-        // CHECK REMEMBER ME STATE:
-        // Laravel "Remember Me" ke liye ek specific recaller cookie banata hai.
-        // Agar ye cookie request me hai, matlab user ne 'Remember Me' check kiya tha.
         $recallerName = Auth::guard()->getRecallerName();
         $isRemembered = Auth::check() && request()->hasCookie($recallerName);
     @endphp
@@ -303,7 +300,8 @@
                     dateFormat: "H:i",
                     time_24hr: true,
                     allowInput: true, // User ko manually type karne dega
-                    disableMobile: "true" // Mobile par native loop UI aane se rokega
+                    disableMobile: "true", // Mobile par native loop UI aane se rokega
+                    minuteIncrement: 1
                 });
 
                 // Agar custom clock icon par click ho, toh popup open karein
@@ -402,45 +400,51 @@
             });
         }
 
-        // Auto Logout logic
+        // -------  New auto logout logic --------
         let isRemembered = {{ $isRemembered ? 'true' : 'false' }};
-        let idleTime = 0;
-        let isProcessing = false; 
-        let userIsActive = false; 
-        
-        // idle time set 
-        const maxIdleSeconds = 300;
+        let maxIdleTimeMs = 300 * 1000; // 60 seconds (5 minute) in milliseconds
+        let lastActiveTime = Date.now();
+        let isProcessing = false;
+        let userIsActive = false;
+        let isLogoutTriggered = false; // Multiple logout requests ko rokne ke liye
 
         $(document).on('submit', 'form', function() {
             isProcessing = true;
+            lastActiveTime = Date.now();
         });
 
         $(document).ajaxSend(function(event, jqXHR, ajaxOptions) {
-            if (ajaxOptions.url !== '{{ route("admin.keep.active") }}' && ajaxOptions.url !== '{{ route("admin.logout") }}') {
+            // FIX 1: .includes() use kiya taaki cache ke timestamp parameters ignore ho jayein
+            if (!ajaxOptions.url.includes('keep-active') && !ajaxOptions.url.includes('logout')) {
                 isProcessing = true;
             }
         });
 
         $(document).ajaxComplete(function(event, jqXHR, ajaxOptions) {
-            if (ajaxOptions.url !== '{{ route("admin.logout") }}') {
-                isProcessing = false; 
-                idleTime = 0; 
+            if (!ajaxOptions.url.includes('logout')) {
+                isProcessing = false;
+                
+                // FIX 2: Background ping complete hone par active time reset nahi hoga
+                if (!ajaxOptions.url.includes('keep-active')) {
+                    lastActiveTime = Date.now();
+                }
             }
         });
 
         $(document).on('mousemove keydown scroll click', function() {
-            idleTime = 0;
-            userIsActive = true; 
+            lastActiveTime = Date.now(); // Har real action par time refresh
+            userIsActive = true;
         });
 
-        // 2. The Auto-Logout Logic
-        // YE SIRF TABHI CHALEGA JAB USER NE REMEMBER ME CHECK *NAHI* KIYA HO
+        // 2. The Auto-Logout Logic (Bulletproof Timestamp Approach)
         if (!isRemembered) {
             setInterval(function() {
-                if (!isProcessing) {
-                    idleTime++;
+                if (!isProcessing && !isLogoutTriggered) {
                     
-                    if (idleTime >= maxIdleSeconds) {
+                    let timeInactive = Date.now() - lastActiveTime; // Accurate miliseconds calculation
+
+                    if (timeInactive >= maxIdleTimeMs) {
+                        isLogoutTriggered = true; // Block multiple fires
                         isProcessing = true;
                         
                         if (typeof Toast !== 'undefined') {
@@ -465,22 +469,102 @@
                         }, 2000);
                     }
                 }
-            }, 1000);
+            }, 1000); 
+            // Browser interval ko throttle bhi kar de, toh loop agi baar chalne par exact Date.now() gap pakad lega
         }
 
         // 3. Heartbeat Ping
-        // Ye hamesha chalega taaki background form processing me CSRF tokens expire na hon
         setInterval(function() {
-            if (userIsActive && !isProcessing) {
+            if (userIsActive && !isProcessing && !isLogoutTriggered) {
                 $.ajax({
                     url: '{{ route("admin.keep.active") }}',
                     type: 'GET',
                     cache: false,
+                    global: false, // FIX 3: Isse ping ajaxSend aur ajaxComplete ko completely bypass karega
                     error: function() {} 
                 });
                 userIsActive = false;
             }
         }, 20000);
+
+        // Auto Logout logic
+        // let isRemembered = {{ $isRemembered ? 'true' : 'false' }};
+        // let idleTime = 0;
+        // let isProcessing = false; 
+        // let userIsActive = false; 
+        
+        // // idle time set 
+        // const maxIdleSeconds = 180;
+
+        // $(document).on('submit', 'form', function() {
+        //     isProcessing = true;
+        // });
+
+        // $(document).ajaxSend(function(event, jqXHR, ajaxOptions) {
+        //     if (ajaxOptions.url !== '{{ route("admin.keep.active") }}' && ajaxOptions.url !== '{{ route("admin.logout") }}') {
+        //         isProcessing = true;
+        //     }
+        // });
+
+        // $(document).ajaxComplete(function(event, jqXHR, ajaxOptions) {
+        //     if (ajaxOptions.url !== '{{ route("admin.logout") }}') {
+        //         isProcessing = false; 
+        //         idleTime = 0; 
+        //     }
+        // });
+
+        // $(document).on('mousemove keydown scroll click', function() {
+        //     idleTime = 0;
+        //     userIsActive = true; 
+        // });
+
+        // // 2. The Auto-Logout Logic
+        // if (!isRemembered) {
+        //     setInterval(function() {
+        //         if (!isProcessing) {
+        //             idleTime++;
+                    
+        //             if (idleTime >= maxIdleSeconds) {
+        //                 isProcessing = true;
+                        
+        //                 if (typeof Toast !== 'undefined') {
+        //                     Toast.fire({ icon: 'error', title: 'You have been securely logged out due to inactivity.' });
+        //                 } else if (typeof Swal !== 'undefined') {
+        //                     Swal.fire({ toast: true, position: 'top-end', icon: 'error', title: 'You have been securely logged out.', showConfirmButton: false, timer: 2000 });
+        //                 }
+                        
+        //                 setTimeout(function() {
+        //                     let form = document.createElement('form');
+        //                     form.method = 'POST';
+        //                     form.action = '{{ route("admin.logout") }}';
+                            
+        //                     let token = document.createElement('input');
+        //                     token.type = 'hidden';
+        //                     token.name = '_token';
+        //                     token.value = '{{ csrf_token() }}';
+                            
+        //                     form.appendChild(token);
+        //                     document.body.appendChild(form);
+        //                     form.submit();
+        //                 }, 2000);
+        //             }
+        //         }
+        //     }, 1000);
+        // }
+
+        // // 3. Heartbeat Ping
+        // // Ye hamesha chalega taaki background form processing me CSRF tokens expire na hon
+        // setInterval(function() {
+        //     if (userIsActive && !isProcessing) {
+        //         $.ajax({
+        //             url: '{{ route("admin.keep.active") }}',
+        //             type: 'GET',
+        //             cache: false,
+        //             error: function() {} 
+        //         });
+        //         userIsActive = false;
+        //     }
+        // }, 20000);
     </script>
 
     @stack('script')

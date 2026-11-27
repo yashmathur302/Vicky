@@ -4,12 +4,31 @@ namespace App\Notifications;
 
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\HtmlString;
 
 class VerifyEmailReminder extends VerifyEmail
 {
+    public ?string $reportUrl;
+
+    public function __construct(?string $reportUrl = null)
+    {
+        $this->reportUrl = $reportUrl;
+    }
+
     protected function buildMailMessage($url)
     {
-        $timeLimit = config('verification.ban_after_minutes') - config('verification.reminder_after_minutes');
+        $timeLimit  = config('verification.ban_after_minutes') - config('verification.reminder_after_minutes');
+        $appName    = e(config('app.name'));
+        $reportLink = e($this->reportUrl ?? '#');
+
+        $reportButtonHtml = new HtmlString(
+            '<div style="text-align: center; margin: 22px 0;">' .
+                '<a href="' . $reportLink . '" ' .
+                   'style="background-color: #e3342f; border-radius: 4px; color: #ffffff; display: inline-block; font-size: 15px; font-weight: bold; line-height: 1.4; padding: 10px 22px; text-decoration: none; -webkit-text-size-adjust: none;">' .
+                    'Report Unauthorized Registration' .
+                '</a>' .
+            '</div>'
+        );
 
         return (new MailMessage)
             ->subject('Action required: verify your email')
@@ -17,6 +36,9 @@ class VerifyEmailReminder extends VerifyEmail
             ->line("You signed up recently but haven't verified your email address yet.")
             ->line("If your email is not verified within {$timeLimit} minutes, your account will be suspended. Please verify your email address to avoid this.")
             // ->action('Verify Email Address', $url)
-            ->line('If you did not create this account, you can ignore this email.');
+            ->line(new HtmlString('<hr style="border: none; border-top: 1px solid #e8e5ef; margin: 24px 0;">'))
+            ->line(new HtmlString("<strong>Didn't create this account?</strong>"))
+            ->line("If you did not register on {$appName}, someone may have used your email address without permission. You can report this unauthorized activity:")
+            ->line($reportButtonHtml);
     }
 }

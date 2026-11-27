@@ -4,11 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\PostLike;
+use App\Models\PostMedia;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Post extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $table = 'posts';
 
@@ -125,4 +128,54 @@ class Post extends Model
     {
         return $this->belongsTo(Event::class);
     }
+    
+    protected static function booted()
+    {
+        static::deleting(function ($post) {
+            // 1. Valid file paths collect karo (empty values ignore hongi)
+            $mediaPaths = PostMedia::where('post_id', $post->id)
+                ->whereNotNull('media_url')
+                ->where('media_url', '!=', '')
+                ->pluck('media_url')
+                ->map(fn ($file) => 'posts/media/' . ltrim($file, '/'))
+                ->all();
+
+            // 2. Related DB records delete karo
+            PostMedia::where('post_id', $post->id)->delete();
+            PostLike::where('post_id', $post->id)->delete();
+
+            // PostComment::where('post_id', $post->id)->delete();
+            // PostShare::where('post_id', $post->id)->delete();
+
+            // 3. DB transaction commit hone ke BAAD hi disk se files delete karo (1 batch call)
+            if (!empty($mediaPaths)) {
+                DB::afterCommit(function () use ($mediaPaths) {
+                    Storage::disk('public')->delete($mediaPaths);
+                });
+            }
+        });
+    }
+
+    // protected static function booted()
+    // {
+    //     static::deleting(function ($post) {
+    //         // 1. Server se actual Physical Files Delete karna
+    //         $mediaItems = \App\Models\PostMedia::where('post_id', $post->id)->get();
+    //         foreach ($mediaItems as $media) {
+    //             // THE FIX: DB me sirf file ka naam hai, toh hum folder path manually add karenge
+    //             $filePath = 'posts/media/' . $media->media_url;
+                
+    //             if (\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
+    //                 \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
+    //             }
+    //         }
+
+    //         // 2. Database se Related Data saaf karna (Cascade Clean)
+    //         \App\Models\PostMedia::where('post_id', $post->id)->delete();
+    //         \App\Models\PostLike::where('post_id', $post->id)->delete();
+            
+    //         // \App\Models\PostComment::where('post_id', $post->id)->delete();
+    //         // \App\Models\PostShare::where('post_id', $post->id)->delete();
+    //     });
+    // }
 }

@@ -72,6 +72,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('delete/{id}', 'destroy')->name('delete');
         });
         
+        // Route::get('/debug-reset-history', function () {
+        //     return response()->json(
+        //         \App\Models\PasswordResetHistory::latest()
+        //             ->take(10)
+        //             ->get(['id', 'user_id', 'ip_address', 'status', 'created_at', 'updated_at'])
+        //     );
+        // });
+        
         // Future Modules
     });
 });

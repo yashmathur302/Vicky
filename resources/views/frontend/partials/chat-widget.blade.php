@@ -37,7 +37,7 @@
                 @foreach ($chatFriends as $friend)
                     <a href="#" class="tc-chat__row">
                         <span class="tc-av-wrap">
-                            <img src="{{ $chatAvatar }}" alt="" class="tc-avatar tc-avatar--sm">
+                            <img src="{{ $chatAvatar }}" alt="" class="user-avatar avatar-sm">
                             @if ($friend['online'])<span class="tc-online" aria-label="Online"></span>@endif
                         </span>
                         <span>{{ $friend['name'] }}</span>
@@ -47,7 +47,7 @@
             <div class="tab-pane fade" id="chatGroups" role="tabpanel">
                 @foreach ($chatGroups as $group)
                     <a href="#" class="tc-chat__row">
-                        <img src="{{ $chatAvatar }}" alt="" class="tc-avatar tc-avatar--sm">
+                        <img src="{{ $chatAvatar }}" alt="" class="user-avatar avatar-sm">
                         <span>{{ $group }}</span>
                     </a>
                 @endforeach

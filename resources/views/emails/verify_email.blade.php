@@ -16,7 +16,14 @@ Verify Email Address
 
 <span style="color: red;">⚠️ Important:</span> This link will expire in 60 minutes.
 
-If you did not create an account, no further action is required.
+---
+
+### Didn't create this account?
+If you did not register on {{ config('app.name') }}, someone may have used your email address without permission. You can report this unauthorized activity:
+
+@component('mail::button', ['url' => $reportUrl ?? '#', 'color' => 'error'])
+Report Unauthorized Registration
+@endcomponent
 
 Thanks,<br>
 {{ config('app.name') }}

@@ -21,6 +21,23 @@
     }
 
     /* ======================================================================
+       HELPER: Apply "See More" to long text posts
+       ====================================================================== */
+    window.applySeeMoreToPosts = function(container) {
+        var elements = container ? container.querySelectorAll('.tc-post__text:not([data-checked])') : document.querySelectorAll('.tc-post__text:not([data-checked])');
+        elements.forEach(function(text) {
+            text.dataset.checked = '1';
+            // Agar text element ki asli height uski fixed container height se badi hai
+            if (text.scrollHeight > text.clientHeight + 1) {
+                var moreBtn = text.parentNode.querySelector('.tc-post__more');
+                if (moreBtn) { 
+                    moreBtn.hidden = false; 
+                }
+            }
+        });
+    };
+
+    /* ======================================================================
        1. COMMON
        ====================================================================== */
     function initCommon() {
@@ -231,7 +248,7 @@
         var modalEl = document.getElementById('createPostModal');
         if (!form || !modalEl) { return; }
 
-        var MAX_FILES    = 10;
+        var MAX_FILES    = 6;
         var MAX_MB       = { image: 5, video: 50, doc: 10 };
         var DOC_EXT      = ['pdf'];
         var ACCEPT_MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm';
@@ -296,13 +313,27 @@
         function isDirty() {
             return !!(content.value.trim() || items.length || feelingInput.value || locationIn.value.trim());
         }
-
+        
         function refresh() {
             submitBtn.disabled = !(content.value.trim() || items.length);
+
+            // Smart Lock: Prevent mixing media categories in UI
+            var activeKind = items.length ? items[0].kind : null;
+            var isFull = (activeKind === 'image' && items.length >= 6) ||
+                         (activeKind === 'video' && items.length >= 1) ||
+                         (activeKind === 'doc'   && items.length >= 1);
+
+            pickMediaBtn.disabled = isFull || activeKind === 'doc';
+            pickDocBtn.disabled   = isFull || activeKind === 'image' || activeKind === 'video';
+            pickMediaBtn.style.opacity = pickMediaBtn.disabled ? '0.4' : '1';
+            pickDocBtn.style.opacity   = pickDocBtn.disabled ? '0.4' : '1';
         }
+        
+        // function refresh() {
+        //     submitBtn.disabled = !(content.value.trim() || items.length);
+        // }
 
         // ----- files -----
-        // Browser ka file input ek-ek file hatane nahi deta, isliye items se dobara bharte hain
         function syncInput() {
             var dt = new DataTransfer();
             items.forEach(function (it) { dt.items.add(it.file); });
@@ -365,23 +396,45 @@
             showError([]);
             refresh();
         }
-
+        
         function addFiles(list) {
             var errors = [];
+            var activeKind = items.length ? items[0].kind : null;
+
             list.forEach(function (file) {
-                if (items.length >= MAX_FILES) {
-                    errors.push('You can attach up to ' + MAX_FILES + ' files.');
-                    return;
-                }
                 var kind = kindOf(file);
                 if (!kind) {
                     errors.push('"' + file.name + '" is not a supported file type.');
                     return;
                 }
+
+                // Lock category to the first valid file selected
+                if (!activeKind) {
+                    activeKind = kind;
+                } else if (kind !== activeKind) {
+                    errors.push('You cannot mix photos, videos, and PDF documents in the same post.');
+                    return;
+                }
+
+                // Enforce strict per-category count limits
+                if (activeKind === 'image' && items.length >= 6) {
+                    errors.push('You can upload a maximum of 6 images per post.');
+                    return;
+                }
+                if (activeKind === 'video' && items.length >= 1) {
+                    errors.push('Only 1 video is allowed per post.');
+                    return;
+                }
+                if (activeKind === 'doc' && items.length >= 1) {
+                    errors.push('Only 1 PDF document is allowed per post.');
+                    return;
+                }
+
                 if (file.size > MAX_MB[kind] * 1024 * 1024) {
                     errors.push('"' + file.name + '" is too large (max ' + MAX_MB[kind] + ' MB).');
                     return;
                 }
+
                 items.push({
                     file: file,
                     kind: kind,
@@ -397,9 +450,52 @@
         }
 
         function openPicker(accept) {
-            fileInput.accept = accept;
+            var activeKind = items.length ? items[0].kind : null;
+            if (accept === ACCEPT_DOCS) {
+                fileInput.accept = ACCEPT_DOCS;
+                fileInput.multiple = false; // Strictly 1 PDF allowed
+            } else {
+                // If an image is already added, only allow selecting more images (not videos)
+                fileInput.accept = activeKind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : ACCEPT_MEDIA;
+                fileInput.multiple = true;
+            }
             fileInput.click();
         }
+
+        // function addFiles(list) {
+        //     var errors = [];
+        //     list.forEach(function (file) {
+        //         if (items.length >= MAX_FILES) {
+        //             errors.push('You can attach up to ' + MAX_FILES + ' files.');
+        //             return;
+        //         }
+        //         var kind = kindOf(file);
+        //         if (!kind) {
+        //             errors.push('"' + file.name + '" is not a supported file type.');
+        //             return;
+        //         }
+        //         if (file.size > MAX_MB[kind] * 1024 * 1024) {
+        //             errors.push('"' + file.name + '" is too large (max ' + MAX_MB[kind] + ' MB).');
+        //             return;
+        //         }
+        //         items.push({
+        //             file: file,
+        //             kind: kind,
+        //             ext: extOf(file.name),
+        //             url: kind === 'doc' ? null : URL.createObjectURL(file)
+        //         });
+        //     });
+
+        //     syncInput();
+        //     renderThumbs();
+        //     showError(errors.filter(function (e, i, all) { return all.indexOf(e) === i; }));
+        //     refresh();
+        // }
+
+        // function openPicker(accept) {
+        //     fileInput.accept = accept;
+        //     fileInput.click();
+        // }
 
         pickMediaBtn.addEventListener('click', function () { openPicker(ACCEPT_MEDIA); });
         pickDocBtn.addEventListener('click', function () { openPicker(ACCEPT_DOCS); });
@@ -581,14 +677,6 @@
 
         modalEl.addEventListener('hidden.bs.modal', resetForm);
 
-        // ----- submit -----
-        // TEMP (design phase): save route banne par ye handler hata kar normal POST chalega.
-        // Post save hone ke baad `discarding = true` set karke modal hide karna, taaki confirm na puche.
-        // form.addEventListener('submit', function (e) {
-        //     e.preventDefault();
-        //     window.showToastMessage('info', 'Posting will be enabled in the next phase.');
-        // });
-
         // ----- AJAX Submit for Create Post -----
         form.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -600,7 +688,6 @@
             }
 
             var formData = new FormData(form);
-            // Append files from our custom items array (kyunki browser input direct sync nahi hota)
             formData.delete('media[]'); 
             items.forEach(function (it) {
                 formData.append('media[]', it.file);
@@ -609,9 +696,6 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Posting...';
 
-            // IMPORTANT: Get URL from a data attribute or hardcode it for now
-            // var submitUrl = '/post/store'; // Make sure this matches your web.php route
-            // Dynamically grabbing the exact full URL from Blade form
             var submitUrl = form.dataset.actionUrl;
 
             fetch(submitUrl, {
@@ -638,15 +722,33 @@
                     discarding = true; // prevent discard confirmation
                     bootstrap.Modal.getInstance(modalEl).hide();
                     
+
                     // Naya HTML feed me sabse upar prepend karo
                     var feedList = document.getElementById('feedList');
                     if (feedList && res.body.html) {
                         feedList.insertAdjacentHTML('afterbegin', res.body.html);
+                        
+                        if (typeof initPDFPreviews === 'function') {
+                            initPDFPreviews();
+                        }
+                        
+                        // Nayi post aate hi uska height calculate karke See More laga do
+                        if (typeof window.applySeeMoreToPosts === 'function') {
+                            window.applySeeMoreToPosts(feedList);
+                        }
                     }
+
+                    // var feedList = document.getElementById('feedList');
+                    // if (feedList && res.body.html) {
+                    //     feedList.insertAdjacentHTML('afterbegin', res.body.html);
+                        
+                    //     if (typeof initPDFPreviews === 'function') {
+                    //         initPDFPreviews();
+                    //     }
+                    // }
                     
                     window.showToastMessage('success', res.body.message);
                 } else {
-                    // Validation or Server Error
                     showError([res.body.message || 'Failed to create post.']);
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = 'Post';
@@ -660,6 +762,139 @@
                 }
             });
         });
+
+        // ==========================================
+        // CREATE POST EMOJI-MART LOGIC (SMART GLOBAL POPUP)
+        // ==========================================
+        var createEmojiBtn = document.querySelector('.tc-create-emoji-btn');
+        var content = document.getElementById('cpContent'); 
+        
+        if (createEmojiBtn && content) {
+            var createEmojiPicker = document.getElementById('global-create-emoji-picker');
+            if (!createEmojiPicker) {
+                createEmojiPicker = document.createElement('div');
+                createEmojiPicker.id = 'global-create-emoji-picker';
+                createEmojiPicker.className = 'shadow-lg bg-white';
+                createEmojiPicker.style.position = 'fixed'; 
+                createEmojiPicker.style.zIndex = '999999';
+                createEmojiPicker.style.display = 'none';
+                createEmojiPicker.style.borderRadius = '10px';
+                createEmojiPicker.style.overflow = 'hidden'; // Important for internal scroll
+                document.body.appendChild(createEmojiPicker);
+            }
+
+            var isCreatePickerLoaded = false;
+            
+            // Function to smartly position the picker based on available screen space
+            function updatePickerPosition() {
+                if (!createEmojiBtn || createEmojiPicker.style.display === 'none') return;
+                
+                var rect = createEmojiBtn.getBoundingClientRect();
+                var spaceBelow = window.innerHeight - rect.bottom;
+                var spaceAbove = rect.top;
+                
+                // Set fixed width and default max-height
+                var pickerWidth = 350; // Standard Emoji-Mart width
+                var desiredHeight = 420; // Standard picker height
+                
+                // Align right edge with the button
+                createEmojiPicker.style.right = (window.innerWidth - rect.right) + 'px';
+
+                if (spaceBelow >= desiredHeight || spaceBelow > spaceAbove) {
+                    // Open Downwards
+                    var maxH = Math.min(desiredHeight, spaceBelow - 15); // 15px safe margin
+                    createEmojiPicker.style.top = (rect.bottom + 5) + 'px';
+                    createEmojiPicker.style.bottom = 'auto';
+                    createEmojiPicker.style.maxHeight = maxH + 'px';
+                    
+                    // Tell Emoji-Mart to adjust its internal scroll height
+                    var pickerShadow = createEmojiPicker.querySelector('em-emoji-picker');
+                    if(pickerShadow) pickerShadow.style.height = maxH + 'px';
+
+                } else {
+                    // Open Upwards (Drop-up) if there is more space above
+                    var maxH = Math.min(desiredHeight, spaceAbove - 15);
+                    createEmojiPicker.style.bottom = (window.innerHeight - rect.top + 5) + 'px';
+                    createEmojiPicker.style.top = 'auto';
+                    createEmojiPicker.style.maxHeight = maxH + 'px';
+                    
+                    // Tell Emoji-Mart to adjust its internal scroll height
+                    var pickerShadow = createEmojiPicker.querySelector('em-emoji-picker');
+                    if(pickerShadow) pickerShadow.style.height = maxH + 'px';
+                }
+            }
+
+            createEmojiBtn.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                
+                if (!isCreatePickerLoaded) {
+                    if (typeof EmojiMart !== 'undefined') {
+                        var pickerOptions = {
+                            set: 'google', 
+                            theme: 'auto',
+                            navPosition: 'bottom',
+                            previewPosition: 'none',
+                            maxFrequentRows: 1,
+                            onEmojiSelect: function(emoji) {
+                                var char = emoji.native || '';
+                                if (!char) return;
+                                var start = typeof content.selectionStart === 'number' ? content.selectionStart : content.value.length;
+                                var end = typeof content.selectionEnd === 'number' ? content.selectionEnd : start;
+                                var val = content.value;
+                            
+                                content.value = val.substring(0, start) + char + val.substring(end);
+                                content.selectionStart = content.selectionEnd = start + char.length;
+                                content.focus();
+                                content.dispatchEvent(new Event('input'));
+                            }
+                            // onEmojiSelect: function(emoji) {
+                            //     var char = emoji.native;
+                            //     var start = content.selectionStart;
+                            //     var end = content.selectionEnd;
+                            //     var val = content.value;
+                                
+                            //     content.value = val.substring(0, start) + char + val.substring(end);
+                            //     content.selectionStart = content.selectionEnd = start + char.length;
+                            //     content.focus();
+                            //     content.dispatchEvent(new Event('input')); 
+                            // }
+                        };
+                        var picker = new EmojiMart.Picker(pickerOptions);
+                        
+                        // Force picker to 100% height of our smart container
+                        picker.style.height = "100%"; 
+                        
+                        createEmojiPicker.appendChild(picker);
+                        isCreatePickerLoaded = true;
+                    } else {
+                        window.showToastMessage('error', 'Emoji library is connecting...');
+                        return;
+                    }
+                }
+
+                // Toggle visibility and calculate position
+                if (createEmojiPicker.style.display === 'none') {
+                    createEmojiPicker.style.display = 'block';
+                    updatePickerPosition();
+                } else {
+                    createEmojiPicker.style.display = 'none';
+                }
+            });
+
+            // Close logic
+            document.addEventListener('click', function(e) {
+                if (createEmojiPicker && createEmojiPicker.style.display === 'block') {
+                    if (!createEmojiPicker.contains(e.target) && !createEmojiBtn.contains(e.target)) {
+                        createEmojiPicker.style.display = 'none';
+                    }
+                }
+            });
+            
+            // Re-calculate position smoothly on window scroll or resize
+            window.addEventListener('resize', updatePickerPosition);
+            document.addEventListener('scroll', updatePickerPosition, true);
+        }
 
         refresh();
     }
@@ -718,16 +953,16 @@
             }
         }
 
-        // Lambe text par "See more" button dikhana
-        function enhance() {
-            list.querySelectorAll('.tc-post__text:not([data-checked])').forEach(function (text) {
-                text.dataset.checked = '1';
-                if (text.scrollHeight > text.clientHeight + 1) {
-                    var more = text.parentNode.querySelector('.tc-post__more');
-                    if (more) { more.hidden = false; }
-                }
-            });
-        }
+        // for Long text "See more" button
+        // function enhance() {
+        //     list.querySelectorAll('.tc-post__text:not([data-checked])').forEach(function (text) {
+        //         text.dataset.checked = '1';
+        //         if (text.scrollHeight > text.clientHeight + 1) {
+        //             var more = text.parentNode.querySelector('.tc-post__more');
+        //             if (more) { more.hidden = false; }
+        //         }
+        //     });
+        // }
 
         function load() {
             if (loading || done) { return; }
@@ -748,9 +983,10 @@
                 return response.json();
             }).then(function (data) {
                 skeletons.textContent = '';
-                // data.html server par Blade se render hua hai (saara user content escaped)
                 if (data.html) { list.insertAdjacentHTML('beforeend', data.html); }
-                enhance();
+                window.applySeeMoreToPosts(list);
+                // enhance();
+                initPDFPreviews();
 
                 if (data.next_cursor === null) {
                     done = true;
@@ -778,74 +1014,22 @@
         }, { rootMargin: '400px 0px' });
         observer.observe(sentinel);
 
-        // Feed Media Preview Logic
-        // list.addEventListener('click', function (e) {
-        //     var mediaItem = e.target.closest('.tc-media__item img, .tc-media__item video');
-        //     if (mediaItem) {
-        //         var post = mediaItem.closest('.tc-post');
-        //         var captionEl = post.querySelector('.tc-post__text');
-        //         var captionText = captionEl ? captionEl.textContent.trim() : '';
-
-        //         var container = document.getElementById('feedMediaContainer');
-        //         var captionBox = document.getElementById('feedMediaCaption');
-                
-        //         container.innerHTML = ''; // Clear old media
-        //         captionBox.textContent = captionText;
-        //         captionBox.hidden = captionText === '';
-
-        //         if (mediaItem.tagName === 'IMG') {
-        //             var img = document.createElement('img');
-        //             img.src = mediaItem.src;
-        //             img.className = 'img-fluid rounded shadow';
-        //             img.style.maxHeight = '80vh';
-        //             container.appendChild(img);
-        //         } else if (mediaItem.tagName === 'VIDEO') {
-        //             var video = document.createElement('video');
-        //             video.src = mediaItem.src;
-        //             video.controls = true;
-        //             video.autoplay = true;
-        //             video.className = 'img-fluid rounded shadow';
-        //             video.style.maxHeight = '80vh';
-        //             container.appendChild(video);
-        //         }
-
-        //         var modal = new bootstrap.Modal(document.getElementById('feedMediaModal'));
-        //         modal.show();
-
-        //         // Stop video playing when modal closes
-        //         document.getElementById('feedMediaModal').addEventListener('hidden.bs.modal', function () {
-        //             container.innerHTML = ''; 
-        //         }, { once: true });
-        //     }
-        // });
-
         // Post actions (event delegation)
-        list.addEventListener('click', function (e) {
+        document.body.addEventListener('click', function (e) {
             var btn = e.target.closest('[data-action]');
             if (!btn) { return; }
-            var post = btn.closest('.tc-post');
+            var post = btn.closest('.feed-post');
             if (!post) { return; }
 
             switch (btn.dataset.action) {
-                case 'like': {
-                    // TEMP: sirf UI. Functionality phase me yahan server request judegi.
-                    var liked = btn.classList.toggle('is-liked');
-                    btn.setAttribute('aria-pressed', liked ? 'true' : 'false');
-                    btn.querySelector('i').className = (liked ? 'fas' : 'far') + ' fa-heart';
-                    var counter = post.querySelector('.js-like-count');
-                    if (counter) {
-                        var count = Math.max(0, (parseInt(counter.dataset.count, 10) || 0) + (liked ? 1 : -1));
-                        counter.dataset.count = count;
-                        counter.textContent = count;
-                    }
-                    break;
-                }
                 case 'comment': {
                     var box = post.querySelector('.tc-post__comments');
-                    box.hidden = !box.hidden;
-                    if (!box.hidden) {
-                        var input = box.querySelector('input');
-                        if (input) { input.focus(); }
+                    if (box) {
+                        box.hidden = !box.hidden;
+                        if (!box.hidden) {
+                            var input = box.querySelector('input');
+                            if (input) { input.focus(); }
+                        }
                     }
                     break;
                 }
@@ -863,21 +1047,1612 @@
             }
         });
 
-        list.addEventListener('submit', function (e) {
+        document.body.addEventListener('submit', function (e) {
             if (e.target.closest('[data-comment-form]')) {
-                e.preventDefault(); // TEMP: comment save route functionality phase me
+                e.preventDefault(); 
                 window.showToastMessage('info', 'Commenting will be enabled in the next phase.');
             }
         });
     }
 
     /* ======================================================================
-       INIT: Common sabse pehle (auth.js isi ke helpers use karta hai)
+       PDF INLINE PREVIEW WITH CANVAS & PAGINATION
        ====================================================================== */
+    function initPDFPreviews() {
+        if (typeof pdfjsLib === 'undefined') return;
+        
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        var viewers = document.querySelectorAll('.tc-pdf-viewer:not([data-rendered="true"])');
+        
+        viewers.forEach(function (viewer) {
+            viewer.dataset.rendered = "true";
+            var url = viewer.dataset.pdfUrl;
+            var canvas = viewer.querySelector('.tc-pdf-canvas');
+            var loader = viewer.querySelector('.js-pdf-loader');
+            var totalEl = viewer.querySelector('.tc-pdf-total');
+            var currentEl = viewer.querySelector('.tc-pdf-current');
+            
+            var btnPrev = viewer.querySelector('.tc-pdf-prev');
+            var btnNext = viewer.querySelector('.tc-pdf-next');
+
+            var pdfDoc = null;
+            var pageNum = 1;
+            var pageRendering = false;
+            var pageNumPending = null;
+
+            // Render specific page
+            function renderPage(num) {
+                pageRendering = true;
+                
+                pdfDoc.getPage(num).then(function(page) {
+                    var viewport = page.getViewport({scale: 1.5}); // Scale up for clarity
+                    var context = canvas.getContext('2d');
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+
+                    var renderContext = { canvasContext: context, viewport: viewport };
+                    var renderTask = page.render(renderContext);
+
+                    renderTask.promise.then(function() {
+                        pageRendering = false;
+                        if (pageNumPending !== null) {
+                            renderPage(pageNumPending);
+                            pageNumPending = null;
+                        }
+                    });
+                });
+
+                currentEl.textContent = num;
+            }
+
+            function queueRenderPage(num) {
+                if (pageRendering) {
+                    pageNumPending = num;
+                } else {
+                    renderPage(num);
+                }
+            }
+
+            // Pagination Button Listeners
+            btnPrev.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation(); // Modal open hone se rokna
+                if (pageNum <= 1) return;
+                pageNum--;
+                queueRenderPage(pageNum);
+            });
+
+            btnNext.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation(); // Modal open hone se rokna
+                if (pageNum >= pdfDoc.numPages) return;
+                pageNum++;
+                queueRenderPage(pageNum);
+            });
+
+            // Load PDF
+            var loadingTask = pdfjsLib.getDocument(url);
+            loadingTask.promise.then(function(pdf) {
+                pdfDoc = pdf;
+                totalEl.textContent = pdf.numPages;
+                
+                // Pura PDF load ho gaya, ab pehla page dikhao aur loader hatao
+                loader.style.display = 'none';
+                canvas.style.display = 'block';
+                
+                renderPage(pageNum);
+            }).catch(function(err) {
+                loader.className = 'text-muted small';
+                loader.textContent = 'Preview not available';
+            });
+        });
+    }
+    
+    /* ======================================================================
+       EDIT POST & ANYTIME PRIVACY SWITCHER (Feed + Media Modal Sync)
+       ====================================================================== */
+    function initInlineEdit() {
+        var PRIVACY_ICONS = {
+            public: 'fa-earth-asia',
+            friends: 'fa-user-group',
+            private: 'fa-lock'
+        };
+
+        // 1. ANYTIME PRIVACY CHANGE (Works anytime without clicking Edit Post)
+        document.body.addEventListener('click', function (e) {
+            var privacyItem = e.target.closest('[data-privacy-val]');
+            if (!privacyItem) return;
+            e.preventDefault();
+
+            var post = privacyItem.closest('.feed-post');
+            if (!post) return;
+
+            var newPrivacy = privacyItem.getAttribute('data-privacy-val');
+            var postId = post.getAttribute('data-post-id') || post.dataset.postId;
+            var oldPrivacy = post.getAttribute('data-privacy') || 'public';
+
+            if (newPrivacy === oldPrivacy) return; // Same privacy clicked: skip request
+
+            var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
+            if (!updateUrl || updateUrl === 'undefined') {
+                var orig = document.getElementById('post-' + postId);
+                if (orig) updateUrl = orig.getAttribute('data-update-url');
+            }
+            if (!updateUrl) return;
+
+            var allContainers = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
+            // var allContainers = document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]');
+            
+
+            function applyPrivacyUI(val) {
+                allContainers.forEach(function (c) {
+                    c.setAttribute('data-privacy', val);
+                    var icon = c.querySelector('.tc-privacy-display');
+                    if (icon && PRIVACY_ICONS[val]) {
+                        icon.className = 'fas ' + PRIVACY_ICONS[val] + ' tc-privacy-display';
+                    }
+                    c.querySelectorAll('[data-privacy-val]').forEach(function (item) {
+                        item.classList.toggle('active', item.getAttribute('data-privacy-val') === val);
+                    });
+                });
+            }
+
+            // Optimistic UI update
+            applyPrivacyUI(newPrivacy);
+
+            var formData = new URLSearchParams();
+            formData.append('privacy', newPrivacy);
+            formData.append('_method', 'PUT');
+
+            fetch(updateUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Accept': 'application/json'
+                },
+                body: formData.toString()
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('http');
+                return res.json();
+            })
+            .then(function (data) {
+                if (data.status === 200) {
+                    window.showToastMessage('success', 'Post privacy updated.');
+                } else {
+                    throw new Error('api');
+                }
+            })
+            .catch(function () {
+                applyPrivacyUI(oldPrivacy); // Rollback on failure
+                window.showToastMessage('error', 'Could not update privacy. Try again.');
+            });
+        });
+
+        // 2. GLOBAL CLICK CLEANUP FOR INLINE CAPTION EDITOR
+        document.addEventListener('click', function (e) {
+            var activePicker = document.querySelector('.tc-emoji-picker-container');
+            if (activePicker && activePicker.style.display === 'block') {
+                if (!activePicker.contains(e.target) && !e.target.closest('.tc-emoji-btn')) {
+                    activePicker.style.display = 'none';
+                }
+            }
+
+            var activeEditor = document.querySelector('.tc-inline-edit-wrapper');
+            if (activeEditor) {
+                var isInsideEditor = activeEditor.contains(e.target);
+                var isInsidePicker = e.target.closest('.tc-emoji-picker-container') || e.target.closest('.tc-emoji-btn');
+                var isDropdownAction = e.target.closest('.dropdown-menu') || e.target.closest('[data-bs-toggle="dropdown"]');
+                var isSwalAlert = e.target.closest('.swal2-container');
+
+                if (!isInsideEditor && !isInsidePicker && !isDropdownAction && !isSwalAlert) {
+                    var cancelBtn = activeEditor.querySelector('.tc-cancel-btn');
+                    if (cancelBtn) cancelBtn.click();
+                }
+            }
+        });
+
+        // 3. INLINE CAPTION EDITOR ON "EDIT POST" CLICK
+        document.body.addEventListener('click', function (e) {
+            var editBtn = e.target.closest('[data-action="edit-post"]');
+            if (!editBtn) return;
+            e.preventDefault();
+
+            var post = editBtn.closest('.feed-post');
+            if (!post) return;
+
+            // Rerouting Magic for Media Modal
+            var isInsideMediaModal = editBtn.closest('#feedMediaModal');
+            if (isInsideMediaModal) {
+                var postId = post.getAttribute('data-post-id') || post.dataset.postId;
+                var mediaModalEl = document.getElementById('feedMediaModal');
+                var mediaModal = bootstrap.Modal.getOrCreateInstance(mediaModalEl);
+
+                var onModalHidden = function () {
+                    mediaModalEl.removeEventListener('hidden.bs.modal', onModalHidden);
+                    var originalPost = document.getElementById('post-' + postId);
+                    if (originalPost) {
+                        originalPost.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setTimeout(function () {
+                            var originalEditBtn = originalPost.querySelector('[data-action="edit-post"]');
+                            if (originalEditBtn) originalEditBtn.click();
+                        }, 50);
+                    }
+                };
+                mediaModalEl.addEventListener('hidden.bs.modal', onModalHidden);
+                mediaModal.hide();
+                return;
+            }
+
+            // Close existing editors gracefully
+            var existingEditor = document.querySelector('.tc-inline-edit-wrapper');
+            if (existingEditor) {
+                var cBtn = existingEditor.querySelector('.tc-cancel-btn');
+                if (cBtn) cBtn.click();
+                if (document.querySelector('.tc-inline-edit-wrapper')) return;
+            }
+
+            var bodyDiv = post.querySelector('.tc-post__body');
+            var textDiv = post.querySelector('.tc-post__text');
+            if (!textDiv || !bodyDiv) return;
+
+            var rawText = textDiv.dataset.rawText || '';
+            var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
+            if (!updateUrl || updateUrl === 'undefined') {
+                var originalPostObj = document.getElementById('post-' + (post.getAttribute('data-post-id') || post.dataset.postId));
+                if (originalPostObj) {
+                    updateUrl = originalPostObj.getAttribute('data-update-url') || originalPostObj.dataset.updateUrl;
+                }
+            }
+
+            textDiv.style.display = 'none';
+            var wrapper = document.createElement('div');
+            wrapper.className = 'tc-inline-edit-wrapper mt-2';
+
+            wrapper.innerHTML =
+                '<div class="position-relative">' +
+                    '<textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; overflow: hidden; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
+                    '<button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 5px; right: 5px; background: transparent; border: none; z-index: 5;">' +
+                        '<i class="far fa-smile text-secondary fs-5"></i>' +
+                    '</button>' +
+                    '<div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
+                '</div>' +
+                '<div class="d-flex justify-content-end mt-2">' +
+                    '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
+                    '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
+                '</div>';
+
+            bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
+
+            var textarea = wrapper.querySelector('.tc-edit-textarea');
+            textarea.value = rawText;
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+
+            textarea.addEventListener('input', function () {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            textarea.dispatchEvent(new Event('input'));
+
+            var emojiBtn = wrapper.querySelector('.tc-emoji-btn');
+            var emojiPicker = wrapper.querySelector('.tc-emoji-picker-container');
+            var isPickerLoaded = false;
+
+            emojiBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                if (!isPickerLoaded) {
+                    if (typeof EmojiMart !== 'undefined') {
+                        var picker = new EmojiMart.Picker({
+                            set: 'google',
+                            theme: 'auto',
+                            navPosition: 'bottom',
+                            previewPosition: 'none',
+                            maxFrequentRows: 1,
+                            onEmojiSelect: function(emoji) {
+                                var char = emoji.native || '';
+                                if (!char) return;
+                                var start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
+                                var end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : start;
+                                var val = textarea.value;
+                            
+                                textarea.value = val.substring(0, start) + char + val.substring(end);
+                                textarea.selectionStart = textarea.selectionEnd = start + char.length;
+                                textarea.focus();
+                                textarea.dispatchEvent(new Event('input'));
+                            }
+                            // onEmojiSelect: function (emoji) {
+                            //     var char = emoji.native;
+                            //     var start = textarea.selectionStart;
+                            //     var end = textarea.selectionEnd;
+                            //     var val = textarea.value;
+                            //     textarea.value = val.substring(0, start) + char + val.substring(end);
+                            //     textarea.selectionStart = textarea.selectionEnd = start + char.length;
+                            //     textarea.focus();
+                            //     textarea.dispatchEvent(new Event('input'));
+                            // }
+                        });
+                        emojiPicker.appendChild(picker);
+                        isPickerLoaded = true;
+                    } else {
+                        window.showToastMessage('error', 'Emoji library is connecting, please wait a second...');
+                        return;
+                    }
+                }
+                emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
+            });
+
+            function closeEditor() {
+                wrapper.remove();
+                if (rawText !== '') textDiv.style.display = 'block';
+            }
+
+            // Cancel
+            wrapper.querySelector('.tc-cancel-btn').addEventListener('click', function () {
+                if (textarea.value.trim() !== rawText) {
+                    Swal.fire({
+                        title: 'Discard changes?',
+                        text: 'Are you sure you want to discard your unsaved edits?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        showDenyButton: false,
+                        confirmButtonText: 'Discard',
+                        cancelButtonText: 'Keep editing',
+                        confirmButtonColor: '#d33',
+                        reverseButtons: true,
+                        allowOutsideClick: false
+                    }).then(function (result) {
+                        if (result.isConfirmed) closeEditor();
+                    });
+                } else {
+                    closeEditor();
+                }
+            });
+
+            // Save (AJAX)
+            var saveBtn = wrapper.querySelector('.tc-save-btn');
+            saveBtn.addEventListener('click', function () {
+                var newText = textarea.value.trim();
+
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+                var formData = new URLSearchParams();
+                formData.append('content', newText);
+                formData.append('_method', 'PUT');
+
+                fetch(updateUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken(),
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json'
+                    },
+                    body: formData.toString()
+                })
+                .then(function (res) {
+                    return res.json().then(function (data) { return { status: res.status, body: data }; });
+                })
+                .then(function (res) {
+                    if (res.status === 200) {
+                        rawText = res.body.raw;
+                        textDiv.dataset.rawText = res.body.raw;
+                        textDiv.innerHTML = res.body.html;
+                        textDiv.style.display = res.body.raw === '' ? 'none' : 'block';
+
+                        var editedTag = post.querySelector('.tc-post__edited-tag');
+                        if (editedTag) {
+                            editedTag.classList.remove('d-none');
+                            editedTag.style.display = 'inline-block';
+                        }
+
+                        closeEditor();
+                        if (typeof window.applySeeMoreToPosts === 'function') {
+                            textDiv.removeAttribute('data-checked');
+                            window.applySeeMoreToPosts(post);
+                        }
+                        window.showToastMessage('success', res.body.message);
+                    } else {
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = 'Save';
+                        window.showToastMessage('error', res.body.message || 'Failed to update post.');
+                    }
+                })
+                .catch(function () {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = 'Save';
+                    window.showToastMessage('error', 'Network error. Try again later.');
+                });
+            });
+        });
+    }
+
+    /* ======================================================================
+       EDIT POST (Seamless Inline Editor + Native Emojis + Header Privacy)
+       ====================================================================== */
+    // function initInlineEdit() {
+    //     // Global Click Cleanup
+    //     document.addEventListener('click', function(e) {
+    //         // Close emoji picker if clicking outside
+    //         var activePicker = document.querySelector('.tc-emoji-picker-container');
+    //         if (activePicker && activePicker.style.display === 'block') {
+    //             if (!activePicker.contains(e.target) && !e.target.closest('.tc-emoji-btn')) {
+    //                 activePicker.style.display = 'none';
+    //             }
+    //         }
+
+    //         // Auto-cancel editor if clicked completely outside
+    //         var activeEditor = document.querySelector('.tc-inline-edit-wrapper');
+    //         if (activeEditor) {
+    //             var isInsideEditor = activeEditor.contains(e.target);
+    //             var isHeaderPrivacyClick = e.target.closest('.tc-inline-privacy-dropdown');
+    //             var isInsidePicker = e.target.closest('.tc-emoji-picker-container') || e.target.closest('.tc-emoji-btn');
+    //             var isDropdownAction = e.target.closest('.dropdown-menu') || e.target.closest('[data-bs-toggle="dropdown"]');
+    //             var isSwalAlert = e.target.closest('.swal2-container'); // Don't cancel if swal alert is open
+                
+    //             if (!isInsideEditor && !isHeaderPrivacyClick && !isInsidePicker && !isDropdownAction && !isSwalAlert) {
+    //                 var cancelBtn = activeEditor.querySelector('.tc-cancel-btn');
+    //                 if (cancelBtn) cancelBtn.click(); 
+    //             }
+    //         }
+    //     });
+
+    //     // Initialize Editor on Edit Click
+    //     document.body.addEventListener('click', function (e) {
+    //         var editBtn = e.target.closest('[data-action="edit-post"]');
+    //         if (!editBtn) return;
+    //         e.preventDefault(); 
+            
+    //         var post = editBtn.closest('.tc-post');
+    //         if (!post) return;
+
+
+    //       // Rerouting Magic for Media Modal
+    //         var isInsideMediaModal = editBtn.closest('#feedMediaModal');
+    //         if (isInsideMediaModal) {
+    //             var postId = post.getAttribute('data-post-id') || post.dataset.postId;
+    //             var mediaModalEl = document.getElementById('feedMediaModal');
+    //             var mediaModal = bootstrap.Modal.getOrCreateInstance(mediaModalEl);
+                
+    //             var onModalHidden = function() {
+    //                 mediaModalEl.removeEventListener('hidden.bs.modal', onModalHidden);
+    //                 var originalPost = document.getElementById('post-' + postId);
+    //                 if (originalPost) {
+    //                     originalPost.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    //                     setTimeout(function() {
+    //                         var originalEditBtn = originalPost.querySelector('[data-action="edit-post"]');
+    //                         if (originalEditBtn) originalEditBtn.click();
+    //                     }, 50);
+    //                 }
+    //             };
+    //             mediaModalEl.addEventListener('hidden.bs.modal', onModalHidden);
+    //             mediaModal.hide();
+    //             return;
+    //         }
+
+    //         // Close existing editors gracefully
+    //         var existingEditor = document.querySelector('.tc-inline-edit-wrapper');
+    //         if (existingEditor) {
+    //             var cBtn = existingEditor.querySelector('.tc-cancel-btn');
+    //             if (cBtn) cBtn.click();
+    //             if (document.querySelector('.tc-inline-edit-wrapper')) return;
+    //         }
+
+    //         var bodyDiv = post.querySelector('.tc-post__body');
+    //         var textDiv = post.querySelector('.tc-post__text');
+    //         var metaHeader = post.querySelector('.tc-post__meta');
+            
+    //         if (!textDiv || !bodyDiv || !metaHeader) return;
+
+    //         var rawText = textDiv.dataset.rawText || '';
+    //         var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
+    //         if (!updateUrl || updateUrl === 'undefined') {
+    //             var originalPostObj = document.getElementById('post-' + (post.getAttribute('data-post-id') || post.dataset.postId));
+    //             if (originalPostObj) {
+    //                 updateUrl = originalPostObj.getAttribute('data-update-url') || originalPostObj.dataset.updateUrl;
+    //             }
+    //         }
+            
+    //         // Activate Privacy Dropdown in Header
+    //         var privacyWrapper = metaHeader.querySelector('.tc-inline-privacy-dropdown');
+    //         var privacyIcon = privacyWrapper.querySelector('.tc-privacy-display');
+    //         var privacySelect = privacyWrapper.querySelector('.tc-privacy-select');
+    //         var privacyMenu = privacyWrapper.querySelector('.tc-privacy-menu');
+    //         var originalPrivacy = privacySelect.value;
+            
+    //         privacyIcon.style.cursor = 'pointer';
+    //         privacyIcon.classList.add('text-primary'); 
+    //         privacyIcon.setAttribute('data-bs-toggle', 'dropdown');
+    //         var bsDropdown = new bootstrap.Dropdown(privacyIcon); 
+
+    //         // Handle Privacy Selection & Auto-Close
+    //         var privacyChangeHandler = function(ev) {
+    //             ev.preventDefault();
+    //             var selectedVal = this.dataset.val;
+    //             privacySelect.value = selectedVal;
+                
+    //             var icons = { 'public': 'fa-earth-asia', 'friends': 'fa-user-group', 'private': 'fa-lock' };
+    //             privacyIcon.className = 'fas ' + icons[selectedVal] + ' tc-privacy-display text-primary';
+                
+    //             bsDropdown.hide(); // FIX: Explicitly hide dropdown menu immediately after selection
+    //         };
+    //         var privacyItems = privacyMenu.querySelectorAll('.dropdown-item');
+    //         privacyItems.forEach(item => item.addEventListener('click', privacyChangeHandler));
+
+    //         textDiv.style.display = 'none';
+    //         var wrapper = document.createElement('div');
+    //         wrapper.className = 'tc-inline-edit-wrapper mt-2';
+            
+    //         // Build Editor UI (With perfectly positioned empty emoji container)
+    //         wrapper.innerHTML = `
+    //             <div class="position-relative">
+    //                 <textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What's on your mind?" style="resize: none; overflow: hidden; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>
+                    
+    //                 <button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 5px; right: 5px; background: transparent; border: none; z-index: 5;">
+    //                     <i class="far fa-smile text-secondary fs-5"></i>
+    //                 </button>
+                    
+    //                 <!-- EMOJI MART CONTAINER: Z-index increased and overflow removed -->
+    //                 <div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>
+    //             </div>
+    //             <div class="d-flex justify-content-end mt-2">
+    //                 <button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>
+    //                 <button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>
+    //             </div>
+    //         `;
+
+    //         bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
+
+    //         var textarea = wrapper.querySelector('.tc-edit-textarea');
+    //         textarea.value = rawText; // Set value after DOM insertion for proper newline handling
+    //         textarea.focus();
+    //         textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+
+    //         textarea.addEventListener('input', function() {
+    //             this.style.height = 'auto';
+    //             this.style.height = (this.scrollHeight) + 'px';
+    //         });
+    //         textarea.dispatchEvent(new Event('input')); 
+
+    //         // EMOJI-MART(Google Noto Set)
+    //         var emojiBtn = wrapper.querySelector('.tc-emoji-btn');
+    //         var emojiPicker = wrapper.querySelector('.tc-emoji-picker-container');
+    //         var isPickerLoaded = false;
+            
+    //         emojiBtn.addEventListener('click', function(ev) {
+    //             ev.stopPropagation();
+                
+    //             // Initialize picker only on first click to keep UI ultra-fast
+    //             if (!isPickerLoaded) {
+    //                 if (typeof EmojiMart !== 'undefined') {
+    //                     var pickerOptions = {
+    //                         set: 'google',
+    //                         theme: 'auto',
+    //                         navPosition: 'bottom',
+    //                         previewPosition: 'none',
+    //                         maxFrequentRows: 1,
+    //                         onEmojiSelect: function(emoji) {
+    //                             var char = emoji.native;
+    //                             var start = textarea.selectionStart;
+    //                             var end = textarea.selectionEnd;
+    //                             var val = textarea.value;
+                                
+    //                             textarea.value = val.substring(0, start) + char + val.substring(end);
+    //                             textarea.selectionStart = textarea.selectionEnd = start + char.length;
+    //                             textarea.focus();
+    //                             textarea.dispatchEvent(new Event('input')); 
+    //                         }
+    //                     };
+    //                     var picker = new EmojiMart.Picker(pickerOptions);
+    //                     emojiPicker.appendChild(picker);
+    //                     isPickerLoaded = true;
+    //                 } else {
+    //                     window.showToastMessage('error', 'Emoji library is connecting, please wait a second...');
+    //                     return;
+    //                 }
+    //             }
+
+    //             // Toggle visibility
+    //             emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
+    //         });
+
+    //         // Cleanup Function
+    //         function closeEditor(revertPrivacy) {
+    //             // Ensure dropdown hides if open
+    //             if (bsDropdown) bsDropdown.hide();
+                
+    //             privacyIcon.removeAttribute('data-bs-toggle');
+    //             privacyIcon.classList.remove('text-primary');
+    //             privacyIcon.style.cursor = 'default';
+    //             privacyItems.forEach(item => item.removeEventListener('click', privacyChangeHandler));
+                
+    //             if (revertPrivacy) {
+    //                 privacySelect.value = originalPrivacy;
+    //                 var icons = { 'public': 'fa-earth-asia', 'friends': 'fa-user-group', 'private': 'fa-lock' };
+    //                 privacyIcon.className = 'fas ' + icons[originalPrivacy] + ' tc-privacy-display';
+    //             }
+
+    //             wrapper.remove();
+    //             if (rawText !== '') textDiv.style.display = 'block';
+    //         }
+
+    //         // Cancel
+    //         var cancelBtn = wrapper.querySelector('.tc-cancel-btn');
+    //         cancelBtn.addEventListener('click', function() {
+    //             var currentVal = textarea.value.trim();
+                
+    //             if (currentVal !== rawText || privacySelect.value !== originalPrivacy) {
+    //                 Swal.fire({
+    //                     title: 'Discard changes?',
+    //                     text: 'Are you sure you want to discard your unsaved edits?',
+    //                     icon: 'warning',
+    //                     showCancelButton: true,
+    //                     showDenyButton: false,
+    //                     confirmButtonText: 'Discard',
+    //                     cancelButtonText: 'Keep editing',
+    //                     confirmButtonColor: '#d33',
+    //                     reverseButtons: true,
+    //                     allowOutsideClick: false
+    //                 }).then(function (result) {
+    //                     if (result.isConfirmed) {
+    //                         closeEditor(true);
+    //                     }
+    //                 });
+    //             } else {
+    //                 closeEditor(true);
+    //             }
+    //         });
+
+    //         // Save (AJAX)
+    //         var saveBtn = wrapper.querySelector('.tc-save-btn');
+    //         saveBtn.addEventListener('click', function() {
+    //             var newText = textarea.value.trim();
+    //             var newPrivacy = privacySelect.value;
+
+    //             saveBtn.disabled = true;
+    //             saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    //             var formData = new URLSearchParams();
+    //             formData.append('content', newText);
+    //             formData.append('privacy', newPrivacy);
+    //             formData.append('_method', 'PUT');
+
+    //             fetch(updateUrl, {
+    //                 method: 'POST',
+    //                 headers: {
+    //                     'X-CSRF-TOKEN': csrfToken(),
+    //                     'Content-Type': 'application/x-www-form-urlencoded',
+    //                     'Accept': 'application/json'
+    //                 },
+    //                 body: formData.toString()
+    //             })
+    //             .then(res => res.json().then(data => ({ status: res.status, body: data })))
+    //             .then(res => {
+    //                 if (res.status === 200) {
+    //                     textDiv.dataset.rawText = res.body.raw;
+    //                     post.dataset.privacy = res.body.privacy;
+    //                     textDiv.innerHTML = res.body.html;
+    //                     textDiv.style.display = res.body.raw === '' ? 'none' : 'block';
+
+    //                     // Ensure UI updates properly
+    //                     var editedTag = post.querySelector('.tc-post__edited-tag');
+    //                     if (editedTag) {
+    //                         editedTag.classList.remove('d-none');
+    //                         editedTag.style.display = 'inline-block';
+    //                     }
+
+    //                     originalPrivacy = newPrivacy;
+    //                     closeEditor(false); 
+                        
+    //                     window.showToastMessage('success', res.body.message);
+    //                 } else {
+    //                     saveBtn.disabled = false;
+    //                     saveBtn.innerHTML = 'Save';
+    //                     window.showToastMessage('error', res.body.message || 'Failed to update post.');
+    //                 }
+    //             })
+    //             .catch(err => {
+    //                 saveBtn.disabled = false;
+    //                 saveBtn.innerHTML = 'Save';
+    //                 window.showToastMessage('error', 'Network error. Try again later.');
+    //             });
+    //         });
+    //     });
+    // }
+
+    /* ======================================================================
+       DELETE POST (Optimistic UI + Modal-Feed Global Sync)
+       ====================================================================== */
+    function initDeletePost() {
+        document.body.addEventListener('click', function (e) {
+            var deleteBtn = e.target.closest('[data-action="delete-post"]');
+            
+            if (deleteBtn) {
+                e.preventDefault();
+                
+                var post = deleteBtn.closest('.feed-post');
+                if (!post) return;
+
+                var postId = post.getAttribute('data-post-id') || post.dataset.postId; 
+                var deleteUrl = post.getAttribute('data-delete-url') || post.dataset.deleteUrl;
+                
+                // Strict check to prevent literal "undefined" string from breaking the fetch
+                if (!deleteUrl || deleteUrl === 'undefined' || deleteUrl === 'null') {
+                    var originalPost = document.getElementById('post-' + postId);
+                    if (originalPost) {
+                        deleteUrl = originalPost.getAttribute('data-delete-url') || originalPost.dataset.deleteUrl;
+                    }
+                }
+
+                if (!deleteUrl || deleteUrl === 'undefined') {
+                    window.showToastMessage('error', 'Network error: Cannot find post URL.');
+                    return;
+                }
+                
+                confirmGlobalDecision({
+                    title: 'Delete Post?',
+                    text: 'Are you sure you want to delete this post? This action cannot be undone.',
+                    icon: 'warning',
+                    confirmText: 'Yes, Delete',
+                    denyText: 'No',
+                    showCancel: false, 
+                    confirmColor: '#dc3545'
+                }, function () {
+                    // 1. OPTIMISTIC UI UPDATE: Feed aur Modal dono me se ek sath gayab karo
+                    var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
+                    // var allInstances = document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]');
+                    
+                    allInstances.forEach(function(inst) {
+                        inst.style.transition = "opacity 0.2s ease, transform 0.2s ease";
+                        inst.style.opacity = "0";
+                        inst.style.transform = "scale(0.95)";
+                    });
+                    
+                    var instantHideTimeout = setTimeout(() => { 
+                        allInstances.forEach(function(inst) { inst.style.display = 'none'; }); 
+                    }, 200);
+
+                    // NAYA LOGIC: Agar click karte waqt Media Modal open tha, toh usko band kar do
+                    var mediaModalEl = document.getElementById('feedMediaModal');
+                    if (mediaModalEl && mediaModalEl.classList.contains('show')) {
+                        var mediaModal = bootstrap.Modal.getInstance(mediaModalEl);
+                        if (mediaModal) mediaModal.hide();
+                    }
+
+                    // 2. BACKGROUND AJAX CALL
+                    fetch(deleteUrl, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' }
+                    })
+                    .then(res => res.json().then(data => ({ status: res.status, body: data })))
+                    .then(res => {
+                        if (res.status === 200) {
+                            allInstances.forEach(function(inst) { inst.remove(); }); // Sab jagah se permanently delete
+                            window.showToastMessage('success', res.body.message);
+                        } else {
+                            clearTimeout(instantHideTimeout);
+                            allInstances.forEach(function(inst) {
+                                inst.style.display = 'block';
+                                inst.style.opacity = "1";
+                                inst.style.transform = "scale(1)";
+                            });
+                            window.showToastMessage('error', res.body.message || 'Error deleting post.');
+                        }
+                    })
+                    .catch(err => {
+                        clearTimeout(instantHideTimeout);
+                        allInstances.forEach(function(inst) {
+                            inst.style.display = 'block';
+                            inst.style.opacity = "1";
+                            inst.style.transform = "scale(1)";
+                        });
+                        window.showToastMessage('error', 'Network error. Try again later.');
+                    });
+                });
+            }
+        });
+    }
+    
+    /* ======================================================================
+        MEDIA MODAL
+       ====================================================================== */
+    function initMediaModal() {
+        var mediaModalEl = document.getElementById('feedMediaModal');
+        if (!mediaModalEl) return;
+
+        var feedList = document.getElementById('feedList');
+        var mediaStage = document.getElementById('feedMediaContainer');
+        var mediaDetails = document.getElementById('feedMediaDetails');
+        var mediaSidebar = document.getElementById('feedMediaSidebar');
+        var expandBtn = document.getElementById('feedMediaExpandBtn');
+        var prevBtn = document.getElementById('feedMediaPrev');
+        var nextBtn = document.getElementById('feedMediaNext');
+        var counterBadge = document.getElementById('feedMediaCounter');
+
+        var currentPostId = null;
+        var originalPostNode = null;
+        var flatMediaQueue = []; // [{ postNode, url, type, indexInPost, totalInPost }]
+        var activeQueueIndex = -1;
+        var isExpanded = false;
+
+        // Parse all media items from a post (supports 5th/6th hidden images via data-media JSON)
+        function extractPostMediaItems(postNode) {
+            var mediaWrap = postNode.querySelector('.tc-media');
+            if (!mediaWrap) return [];
+
+            var rawJson = mediaWrap.getAttribute('data-media');
+            if (rawJson) {
+                try {
+                    var parsed = JSON.parse(rawJson);
+                    if (Array.isArray(parsed) && parsed.length) return parsed;
+                } catch (e) {}
+            }
+
+            // Fallback to DOM elements if data-media attribute is absent
+            var domNodes = mediaWrap.querySelectorAll('.tc-media__item img, .tc-media__item video');
+            return Array.from(domNodes).map(function (el) {
+                return {
+                    type: el.tagName === 'VIDEO' ? 'video' : 'image',
+                    url: el.src
+                };
+            });
+        }
+
+        // Build flat sequential queue across all media posts in the feed
+        function rebuildMediaQueue() {
+            flatMediaQueue = [];
+            var allPosts = document.querySelectorAll('#feedList .feed-post');
+            allPosts.forEach(function (post) {
+                var items = extractPostMediaItems(post);
+                var total = items.length;
+                items.forEach(function (item, idx) {
+                    flatMediaQueue.push({
+                        postNode: post,
+                        url: item.url,
+                        type: item.type,
+                        indexInPost: idx,
+                        totalInPost: total
+                    });
+                });
+            });
+        }
+        
+        function setExpandedState(expand) {
+            isExpanded = expand;
+            var stageCol = mediaStage.parentElement;
+            if (isExpanded) {
+                mediaSidebar.classList.remove('d-flex');
+                mediaSidebar.classList.add('d-none');
+                stageCol.classList.remove('col-lg-8');
+                stageCol.classList.add('col-12');
+                if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-compress-alt fs-5"></i>';
+            } else {
+                mediaSidebar.classList.remove('d-none');
+                mediaSidebar.classList.add('d-flex');
+                stageCol.classList.remove('col-12');
+                stageCol.classList.add('col-lg-8');
+                if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-expand-alt fs-5"></i>';
+            }
+        }
+
+        // function setExpandedState(expand) {
+        //     isExpanded = expand;
+        //     var stageCol = mediaStage.parentElement;
+        //     if (isExpanded) {
+        //         mediaSidebar.classList.remove('d-flex');
+        //         mediaSidebar.classList.add('d-none');
+        //         stageCol.className = 'col-12 position-relative d-flex align-items-center justify-content-center h-100';
+        //         if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-compress-alt fs-5"></i>';
+        //     } else {
+        //         mediaSidebar.classList.remove('d-none');
+        //         mediaSidebar.classList.add('d-flex');
+        //         stageCol.className = 'col-lg-8 position-relative d-flex align-items-center justify-content-center h-100';
+        //         if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-expand-alt fs-5"></i>';
+        //     }
+        // }
+
+        function stopStageVideo() {
+            var currentVideo = mediaStage.querySelector('video');
+            if (currentVideo) {
+                currentVideo.pause();
+                currentVideo.currentTime = 0;
+            }
+            mediaStage.innerHTML = '';
+        }
+
+        function restoreOriginalPost() {
+            if (originalPostNode) {
+                var head = mediaDetails.querySelector('.tc-post__head');
+                var body = mediaDetails.querySelector('.tc-post__body');
+                var stats = mediaDetails.querySelector('.tc-post__stats');
+                var actions = mediaDetails.querySelector('.tc-post__actions');
+                var comments = mediaDetails.querySelector('.tc-post__comments');
+
+                var mediaWrap = originalPostNode.querySelector('.tc-media');
+                var pdfWrap = originalPostNode.querySelector('.tc-pdf-viewer');
+
+                var orderedNodes = [head, body, mediaWrap, pdfWrap, stats, actions, comments];
+                orderedNodes.forEach(function (node) {
+                    if (node) originalPostNode.appendChild(node);
+                });
+
+                mediaDetails.innerHTML = '';
+            }
+            stopStageVideo();
+        }
+
+        function renderQueueItem(queueIndex) {
+            if (queueIndex < 0 || queueIndex >= flatMediaQueue.length) return;
+            activeQueueIndex = queueIndex;
+            var entry = flatMediaQueue[queueIndex];
+            var postNode = entry.postNode;
+
+            // Update Prev / Next Arrow visibility
+            if (prevBtn) prevBtn.style.display = queueIndex > 0 ? 'block' : 'none';
+            if (nextBtn) nextBtn.style.display = queueIndex < flatMediaQueue.length - 1 ? 'block' : 'none';
+
+            // Update Multi-Image Counter Badge (Only show when post has > 1 images)
+            if (counterBadge) {
+                if (entry.totalInPost > 1) {
+                    counterBadge.textContent = (entry.indexInPost + 1) + ' / ' + entry.totalInPost;
+                    counterBadge.style.display = 'inline-block';
+                } else {
+                    counterBadge.style.display = 'none';
+                }
+            }
+
+            // Only relocate right-sidebar DOM if we crossed into a different post!
+            if (originalPostNode !== postNode) {
+                restoreOriginalPost();
+
+                currentPostId = postNode.getAttribute('data-post-id') || postNode.dataset.postId;
+                originalPostNode = postNode;
+
+                var head = postNode.querySelector('.tc-post__head');
+                var body = postNode.querySelector('.tc-post__body');
+                var stats = postNode.querySelector('.tc-post__stats');
+                var actions = postNode.querySelector('.tc-post__actions');
+                var comments = postNode.querySelector('.tc-post__comments');
+
+                if (head) mediaDetails.appendChild(head);
+                if (body) mediaDetails.appendChild(body);
+                if (stats) mediaDetails.appendChild(stats);
+                if (actions) mediaDetails.appendChild(actions);
+                if (comments) mediaDetails.appendChild(comments);
+
+                mediaDetails.setAttribute('data-post-id', currentPostId);
+                ['data-update-url', 'data-delete-url', 'data-privacy', 'data-like-url', 'data-likes-data-url', 'data-user-reaction', 'data-reaction-counts'].forEach(function (attr) {
+                    if (postNode.hasAttribute(attr)) {
+                        mediaDetails.setAttribute(attr, postNode.getAttribute(attr));
+                    }
+                });
+            } else {
+                stopStageVideo();
+            }
+
+            // Render Left Stage Media
+            if (entry.type === 'video') {
+                var feedVid = postNode.querySelector('.tc-media__item video');
+                if (feedVid) feedVid.pause();
+                mediaStage.innerHTML = '<video src="' + entry.url + '" controls controlsList="nodownload" autoplay class="img-fluid shadow" style="max-height: 100%; background: #000;"></video>';
+            } else {
+                mediaStage.innerHTML = '<img src="' + entry.url + '" class="img-fluid shadow" style="max-height: 100%; object-fit: contain;">';
+            }
+        }
+
+        if (feedList) {
+            feedList.addEventListener('click', function (e) {
+                // Works even when clicking the "+2" overlay span inside the 4th tile
+                var tile = e.target.closest('.tc-media__item');
+                if (!tile) return;
+
+                e.preventDefault();
+                var post = tile.closest('.feed-post');
+                if (!post) return;
+
+                var clickedIndex = parseInt(tile.getAttribute('data-media-index'), 10) || 0;
+                rebuildMediaQueue();
+
+                var targetQueueIdx = flatMediaQueue.findIndex(function (item) {
+                    return item.postNode === post && item.indexInPost === clickedIndex;
+                });
+
+                if (targetQueueIdx !== -1) {
+                    if (isExpanded) setExpandedState(false);
+                    renderQueueItem(targetQueueIdx);
+                    var bsModal = bootstrap.Modal.getOrCreateInstance(mediaModalEl);
+                    bsModal.show();
+                }
+            });
+        }
+
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (activeQueueIndex > 0) renderQueueItem(activeQueueIndex - 1);
+            });
+        }
+
+        if (nextBtn) {
+            nextBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (activeQueueIndex >= 0 && activeQueueIndex < flatMediaQueue.length - 1) {
+                    renderQueueItem(activeQueueIndex + 1);
+                }
+            });
+        }
+
+        // Keyboard Left/Right Arrow Navigation inside Preview Modal
+        document.addEventListener('keydown', function (e) {
+            if (!mediaModalEl.classList.contains('show')) return;
+            if (e.target.matches('input, textarea')) return; // Ignore when typing comments
+
+            if (e.key === 'ArrowLeft' && activeQueueIndex > 0) {
+                e.preventDefault();
+                renderQueueItem(activeQueueIndex - 1);
+            } else if (e.key === 'ArrowRight' && activeQueueIndex < flatMediaQueue.length - 1) {
+                e.preventDefault();
+                renderQueueItem(activeQueueIndex + 1);
+            }
+        });
+
+        if (expandBtn) {
+            expandBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                setExpandedState(!isExpanded);
+            });
+        }
+
+        mediaModalEl.addEventListener('hidden.bs.modal', function () {
+            restoreOriginalPost();
+            currentPostId = null;
+            originalPostNode = null;
+            activeQueueIndex = -1;
+            if (counterBadge) counterBadge.style.display = 'none';
+            if (isExpanded) setExpandedState(false);
+            if (typeof window.applySeeMoreToPosts === 'function' && feedList) {
+                window.applySeeMoreToPosts(feedList);
+            }
+        });
+    }
+
+    /* ======================================================================
+        REACTIONS & LIKES MODAL (Desktop, Mobile, Preview Sync)
+       ====================================================================== */
+    function initPostReactions() {
+        var REACTIONS = {
+            like:  { label: 'Like',  cls: 'is-reaction-like' },
+            love:  { label: 'Love',  cls: 'is-reaction-love' },
+            haha:  { label: 'Haha',  cls: 'is-reaction-haha' },
+            wow:   { label: 'Wow',   cls: 'is-reaction-wow' },
+            sad:   { label: 'Sad',   cls: 'is-reaction-sad' },
+            angry: { label: 'Angry', cls: 'is-reaction-angry' }
+        };
+        var REACTION_KEYS = Object.keys(REACTIONS);
+        var ALL_REACTION_CLASSES = REACTION_KEYS.map(function (k) { return REACTIONS[k].cls; });
+
+        var activeBtn = null;
+        var activePost = null;
+        var hoverOpenTimer = null;
+        var hoverCloseTimer = null;
+        var touchHoldTimer = null;
+        var longPressActive = false;
+        var touchStartPos = { x: 0, y: 0 };
+        var inflightControllers = {};
+
+        // Build Single Global Reaction Dock in document.body (Never clipped by modals)
+        var dock = document.getElementById('global-reaction-dock');
+        if (!dock) {
+            dock = document.createElement('div');
+            dock.id = 'global-reaction-dock';
+            dock.className = 'tc-reaction-dock';
+            dock.setAttribute('role', 'toolbar');
+            dock.setAttribute('aria-label', 'Reactions');
+
+            REACTION_KEYS.forEach(function (type) {
+                var r = REACTIONS[type];
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'tc-reaction-dock__btn';
+                b.setAttribute('data-reaction-pick', type);
+                b.setAttribute('aria-label', r.label);
+                b.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + ' tc-fb-rx--dock"></span><span class="tc-reaction-dock__label">' + r.label + '</span>';
+                dock.appendChild(b);
+            });
+            document.body.appendChild(dock);
+        }
+
+        function positionDock(btn) {
+            if (!btn) return;
+            var rect = btn.getBoundingClientRect();
+            var dockWidth = dock.offsetWidth || 292;
+            var dockHeight = dock.offsetHeight || 54;
+
+            var left = rect.left + (rect.width / 2) - (dockWidth / 2);
+            left = Math.max(10, Math.min(left, window.innerWidth - dockWidth - 10));
+
+            var top = rect.top - dockHeight - 10;
+            if (top < 12) {
+                top = rect.bottom + 10;
+            }
+
+            dock.style.left = Math.round(left) + 'px';
+            dock.style.top = Math.round(top) + 'px';
+        }
+
+        function showDock(btn) {
+            clearTimeout(hoverCloseTimer);
+            activeBtn = btn;
+            activePost = btn.closest('.feed-post');
+            positionDock(btn);
+            dock.classList.add('is-visible');
+        }
+
+        function hideDock() {
+            clearTimeout(hoverOpenTimer);
+            clearTimeout(hoverCloseTimer);
+            dock.classList.remove('is-visible');
+            dock.querySelectorAll('.tc-reaction-dock__btn.is-active').forEach(function (el) {
+                el.classList.remove('is-active');
+            });
+            activeBtn = null;
+            activePost = null;
+        }
+
+        function getPostContainers(postId) {
+            return Array.from(document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]'));
+            // return Array.from(document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]'));
+        }
+
+        function parseCountsMap(postEl) {
+            try {
+                var raw = postEl.getAttribute('data-reaction-counts');
+                var parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? Object.assign({}, parsed) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function computeTopReactions(countsMap) {
+            return Object.keys(countsMap)
+                .filter(function (k) { return countsMap[k] > 0 && REACTIONS[k]; })
+                .sort(function (a, b) { return countsMap[b] - countsMap[a]; })
+                .slice(0, 3);
+        }
+
+        function renderPostReactionState(postId, userReaction, likesCount, topReactions, countsMap) {
+            var containers = getPostContainers(postId);
+            var safeCount = Math.max(0, parseInt(likesCount, 10) || 0);
+            var rMeta = (userReaction && REACTIONS[userReaction]) ? REACTIONS[userReaction] : null;
+
+            containers.forEach(function (container) {
+                container.setAttribute('data-user-reaction', userReaction || '');
+                if (countsMap) {
+                    container.setAttribute('data-reaction-counts', JSON.stringify(countsMap));
+                }
+
+                // Update Like Button
+                var likeBtn = container.querySelector('[data-action="like"]');
+                if (likeBtn) {
+                    likeBtn.classList.remove.apply(likeBtn.classList, ['is-liked'].concat(ALL_REACTION_CLASSES));
+                    var iconSpan = likeBtn.querySelector('.js-like-icon');
+                    var labelSpan = likeBtn.querySelector('.js-like-label');
+
+                    if (rMeta) {
+                        likeBtn.classList.add('is-liked', rMeta.cls);
+                        likeBtn.setAttribute('aria-pressed', 'true');
+                        if (iconSpan) iconSpan.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + userReaction + ' tc-fb-rx--btn"></span>';
+                        if (labelSpan) labelSpan.textContent = rMeta.label;
+                    } else {
+                        likeBtn.setAttribute('aria-pressed', 'false');
+                        if (iconSpan) iconSpan.innerHTML = '<i class="far fa-thumbs-up"></i>';
+                        if (labelSpan) labelSpan.textContent = 'Like';
+                    }
+                }
+
+                // Update Stats Summary & Top-3 Stack
+                var summaryBtn = container.querySelector('.tc-reactions-summary');
+                var stackEl = container.querySelector('.tc-reaction-stack');
+                var counterEl = container.querySelector('.js-like-count');
+
+                if (counterEl) {
+                    counterEl.setAttribute('data-count', safeCount);
+                    counterEl.textContent = safeCount;
+                }
+
+                if (summaryBtn) {
+                    summaryBtn.setAttribute('data-count', safeCount);
+                }
+
+                if (stackEl) {
+                    var badgesToRender = (safeCount > 0 && topReactions && topReactions.length) ? topReactions : (safeCount > 0 ? ['like'] : []);
+                    stackEl.innerHTML = badgesToRender.map(function (rType) {
+                        var m = REACTIONS[rType];
+                        return m ? '<span class="tc-reaction-badge" title="' + m.label + '"><span class="tc-fb-rx tc-fb-rx--' + rType + '"></span></span>' : '';
+                    }).join('');
+                }
+            });
+        }
+
+        function submitReaction(postEl, targetReaction) {
+            if (!postEl) return;
+            var postId = postEl.getAttribute('data-post-id') || postEl.dataset.postId;
+            var likeUrl = postEl.getAttribute('data-like-url');
+            if (!likeUrl || likeUrl === 'undefined') {
+                var orig = document.getElementById('post-' + postId);
+                if (orig) likeUrl = orig.getAttribute('data-like-url');
+            }
+            if (!postId || !likeUrl) return;
+
+            // Snapshot previous state for rollback on network failure
+            var prevReaction = postEl.getAttribute('data-user-reaction') || '';
+            var counterEl = postEl.querySelector('.js-like-count');
+            var prevCount = counterEl ? (parseInt(counterEl.dataset.count, 10) || 0) : 0;
+            var prevCountsMap = parseCountsMap(postEl);
+            var prevTopReactions = computeTopReactions(prevCountsMap);
+
+            // Optimistic calculation (handles Add, Switch, and Remove cleanly)
+            var nextCountsMap = Object.assign({}, prevCountsMap);
+            if (prevReaction && nextCountsMap[prevReaction]) {
+                nextCountsMap[prevReaction] = Math.max(0, nextCountsMap[prevReaction] - 1);
+                if (nextCountsMap[prevReaction] === 0) delete nextCountsMap[prevReaction];
+            }
+
+            var nextReaction = (targetReaction && targetReaction !== 'remove') ? targetReaction : '';
+            if (nextReaction) {
+                nextCountsMap[nextReaction] = (nextCountsMap[nextReaction] || 0) + 1;
+            }
+
+            var nextCount = prevCount;
+            if (!prevReaction && nextReaction) {
+                nextCount = prevCount + 1;
+            } else if (prevReaction && !nextReaction) {
+                nextCount = Math.max(0, prevCount - 1);
+            }
+
+            var nextTopReactions = computeTopReactions(nextCountsMap);
+            renderPostReactionState(postId, nextReaction, nextCount, nextTopReactions, nextCountsMap);
+
+            // Abort any previous in-flight request for this post (Race Condition Prevention)
+            if (inflightControllers[postId]) {
+                inflightControllers[postId].abort();
+            }
+            var controller = new AbortController();
+            inflightControllers[postId] = controller;
+
+            fetch(likeUrl, {
+                method: 'POST',
+                signal: controller.signal,
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    post_id: postId,
+                    reaction: nextReaction || 'remove'
+                })
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('http');
+                return res.json();
+            })
+            .then(function (data) {
+                delete inflightControllers[postId];
+                if (data && data.status === 200) {
+                    renderPostReactionState(
+                        postId,
+                        data.user_reaction || '',
+                        data.likes_count,
+                        data.top_reactions || [],
+                        data.reaction_counts || {}
+                    );
+                }
+            })
+            .catch(function (err) {
+                if (err.name === 'AbortError') return;
+                delete inflightControllers[postId];
+                // Automatic Rollback on Error
+                renderPostReactionState(postId, prevReaction, prevCount, prevTopReactions, prevCountsMap);
+                window.showToastMessage('error', 'Could not update reaction. Please check your connection.');
+            });
+        }
+
+        // 2. Desktop Hover Events for Reaction Dock
+        document.body.addEventListener('mouseover', function (e) {
+            var likeBtn = e.target.closest('[data-action="like"]');
+            if (likeBtn) {
+                clearTimeout(hoverCloseTimer);
+                if (!dock.classList.contains('is-visible') || activeBtn !== likeBtn) {
+                    clearTimeout(hoverOpenTimer);
+                    hoverOpenTimer = setTimeout(function () {
+                        showDock(likeBtn);
+                    }, 320);
+                }
+                return;
+            }
+            if (e.target.closest('#global-reaction-dock')) {
+                clearTimeout(hoverCloseTimer);
+            }
+        });
+
+        document.body.addEventListener('mouseout', function (e) {
+            var likeBtn = e.target.closest('[data-action="like"]');
+            var inDock = e.target.closest('#global-reaction-dock');
+            if (likeBtn || inDock) {
+                clearTimeout(hoverOpenTimer);
+                clearTimeout(hoverCloseTimer);
+                hoverCloseTimer = setTimeout(function () {
+                    hideDock();
+                }, 280);
+            }
+        });
+
+        // 3. Mobile Touch Long-Press & Drag-to-Select Support
+        document.body.addEventListener('touchstart', function (e) {
+            var likeBtn = e.target.closest('[data-action="like"]');
+            if (!likeBtn) {
+                if (dock.classList.contains('is-visible') && !e.target.closest('#global-reaction-dock')) {
+                    hideDock();
+                }
+                return;
+            }
+
+            var touch = e.touches[0];
+            touchStartPos = { x: touch.clientX, y: touch.clientY };
+            longPressActive = false;
+
+            clearTimeout(touchHoldTimer);
+            touchHoldTimer = setTimeout(function () {
+                longPressActive = true;
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(15); } catch (err) {}
+                }
+                showDock(likeBtn);
+            }, 380);
+        }, { passive: true });
+
+        document.body.addEventListener('touchmove', function (e) {
+            if (!touchHoldTimer && !longPressActive) return;
+            var touch = e.touches[0];
+            if (!touch) return;
+
+            var dx = Math.abs(touch.clientX - touchStartPos.x);
+            var dy = Math.abs(touch.clientY - touchStartPos.y);
+
+            // Cancel long-press if user is scrolling the feed
+            if (!longPressActive && (dx > 10 || dy > 10)) {
+                clearTimeout(touchHoldTimer);
+                touchHoldTimer = null;
+                return;
+            }
+
+            // If dock is open during touch-drag, highlight emoji under finger
+            if (longPressActive && dock.classList.contains('is-visible')) {
+                var hoveredEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                var pickBtn = hoveredEl ? hoveredEl.closest('[data-reaction-pick]') : null;
+                dock.querySelectorAll('.tc-reaction-dock__btn').forEach(function (b) {
+                    b.classList.toggle('is-active', b === pickBtn);
+                });
+            }
+        }, { passive: true });
+
+        document.body.addEventListener('touchend', function (e) {
+            clearTimeout(touchHoldTimer);
+            touchHoldTimer = null;
+
+            if (longPressActive) {
+                var activePick = dock.querySelector('.tc-reaction-dock__btn.is-active');
+                if (activePick && activePost) {
+                    e.preventDefault();
+                    var pickedType = activePick.getAttribute('data-reaction-pick');
+                    var targetPost = activePost;
+                    hideDock();
+                    submitReaction(targetPost, pickedType);
+                }
+            }
+        });
+
+        // Prevent context menu on long press over Like button
+        document.body.addEventListener('contextmenu', function (e) {
+            if (e.target.closest('[data-action="like"]') || e.target.closest('#global-reaction-dock')) {
+                e.preventDefault();
+            }
+        });
+
+        // 4. Click Handling: Main Like Button & Dock Reaction Buttons
+        document.body.addEventListener('click', function (e) {
+            // A. User clicked a specific reaction inside the floating dock
+            var pickBtn = e.target.closest('[data-reaction-pick]');
+            if (pickBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                var chosenType = pickBtn.getAttribute('data-reaction-pick');
+                var postToReact = activePost;
+                hideDock();
+                if (postToReact) {
+                    submitReaction(postToReact, chosenType);
+                }
+                return;
+            }
+
+            // B. User clicked the main Like button
+            var likeBtn = e.target.closest('[data-action="like"]');
+            if (likeBtn) {
+                e.preventDefault();
+                if (longPressActive) {
+                    longPressActive = false;
+                    return;
+                }
+                clearTimeout(hoverOpenTimer);
+                hideDock();
+
+                var postEl = likeBtn.closest('.feed-post');
+                if (!postEl) return;
+
+                var currentReaction = postEl.getAttribute('data-user-reaction') || '';
+                var nextReaction = currentReaction ? 'remove' : 'like';
+                submitReaction(postEl, nextReaction);
+                return;
+            }
+
+            // C. User clicked the Reactions Summary Counter to open Likes List Modal
+            var summaryBtn = e.target.closest('[data-action="show-likes"]');
+            if (summaryBtn) {
+                e.preventDefault();
+                var postCard = summaryBtn.closest('.feed-post');
+                if (!postCard) return;
+                var countEl = summaryBtn.querySelector('.js-like-count');
+                var countVal = countEl ? (parseInt(countEl.dataset.count, 10) || 0) : 0;
+                if (countVal <= 0) return;
+
+                openLikesListModal(postCard);
+                return;
+            }
+
+            if (dock.classList.contains('is-visible') && !e.target.closest('#global-reaction-dock')) {
+                hideDock();
+            }
+        });
+
+        window.addEventListener('scroll', function () {
+            if (dock.classList.contains('is-visible')) hideDock();
+        }, { passive: true, capture: true });
+        window.addEventListener('resize', hideDock);
+
+        // 5. Likes List Modal with Separated Reaction Tabs & Stacked Modal Support
+        var likesModalEl = document.getElementById('postLikesModal');
+        var likesTabsEl = document.getElementById('postLikesTabs');
+        var likesBodyEl = document.getElementById('postLikesBody');
+        var cachedModalUsers = [];
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        function renderLikesUsersList(filterType) {
+            if (!likesBodyEl) return;
+            var filtered = filterType === 'all'
+                ? cachedModalUsers
+                : cachedModalUsers.filter(function (u) { return u.reaction === filterType; });
+
+            if (!filtered.length) {
+                likesBodyEl.innerHTML = '<p class="text-center text-muted my-4">No reactions in this category.</p>';
+                return;
+            }
+
+            likesBodyEl.innerHTML = filtered.map(function (u) {
+                var rMeta = REACTIONS[u.reaction] || REACTIONS.like;
+                var actionHtml = u.is_self
+                    ? '<span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-1">You</span>'
+                    : '<button type="button" class="tc-follow" data-follow="' + u.id + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>';
+
+                return '<div class="tc-likes-user">' +
+                    '<div class="tc-likes-av-wrap">' +
+                        '<img src="' + escapeHtml(u.avatar) + '" alt="" class="user-avatar avatar-md" loading="lazy">' +
+                        // '<img src="' + escapeHtml(u.avatar) + '" alt="" class="tc-avatar tc-avatar--md" loading="lazy">' +
+                        '<span class="tc-likes-av-badge" title="' + rMeta.label + '"><span class="tc-fb-rx tc-fb-rx--' + u.reaction + '"></span></span>' +
+                    '</div>' +
+                    '<div class="tc-likes-user__info">' +
+                        '<span class="tc-likes-user__name">' + escapeHtml(u.name) + '</span>' +
+                        (u.username ? '<small class="tc-likes-user__handle">@' + escapeHtml(u.username) + '</small>' : '') +
+                    '</div>' +
+                    actionHtml +
+                '</div>';
+            }).join('');
+        }
+
+        function openLikesListModal(postEl) {
+            if (!likesModalEl || !likesTabsEl || !likesBodyEl) return;
+
+            var postId = postEl.getAttribute('data-post-id') || postEl.dataset.postId;
+            var dataUrl = postEl.getAttribute('data-likes-data-url');
+            if (!dataUrl || dataUrl === 'undefined') {
+                var orig = document.getElementById('post-' + postId);
+                if (orig) dataUrl = orig.getAttribute('data-likes-data-url');
+            }
+            if (!dataUrl) return;
+
+            likesTabsEl.innerHTML = '<button type="button" class="tc-likes-tab is-active">All</button>';
+            likesBodyEl.innerHTML = '<div class="d-flex justify-content-center align-items-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
+
+            var bsLikesModal = bootstrap.Modal.getOrCreateInstance(likesModalEl);
+            bsLikesModal.show();
+
+            // Ensure backdrop stacks cleanly if opened on top of #feedMediaModal
+            setTimeout(function () {
+                var backdrops = document.querySelectorAll('.modal-backdrop');
+                if (backdrops.length > 1) {
+                    backdrops[backdrops.length - 1].classList.add('tc-likes-backdrop');
+                }
+            }, 20);
+
+            fetch(dataUrl, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('http');
+                return res.json();
+            })
+            .then(function (data) {
+                cachedModalUsers = data.users || [];
+                var counts = data.counts || {};
+                var total = data.total || cachedModalUsers.length;
+
+                var tabsHtml = '<button type="button" class="tc-likes-tab is-active" data-likes-tab="all">All <span>' + total + '</span></button>';
+                Object.keys(counts).forEach(function (rType) {
+                    if (counts[rType] > 0 && REACTIONS[rType]) {
+                        tabsHtml += '<button type="button" class="tc-likes-tab" data-likes-tab="' + rType + '">' +
+                            '<span class="tc-fb-rx tc-fb-rx--' + rType + '"></span> <span>' + counts[rType] + '</span>' +
+                        '</button>';
+                    }
+                });
+                likesTabsEl.innerHTML = tabsHtml;
+                renderLikesUsersList('all');
+            })
+            .catch(function () {
+                likesBodyEl.innerHTML = '<p class="text-center text-danger my-4">Could not load reactions list. Please try again.</p>';
+            });
+        }
+
+        if (likesTabsEl) {
+            likesTabsEl.addEventListener('click', function (e) {
+                var tabBtn = e.target.closest('[data-likes-tab]');
+                if (!tabBtn) return;
+                likesTabsEl.querySelectorAll('.tc-likes-tab').forEach(function (t) {
+                    t.classList.toggle('is-active', t === tabBtn);
+                });
+                renderLikesUsersList(tabBtn.getAttribute('data-likes-tab'));
+            });
+        }
+
+        // Preserve Media Preview Modal scroll lock when closing stacked Likes Modal
+        if (likesModalEl) {
+            likesModalEl.addEventListener('hidden.bs.modal', function () {
+                var mediaModalEl = document.getElementById('feedMediaModal');
+                if (mediaModalEl && mediaModalEl.classList.contains('show')) {
+                    document.body.classList.add('modal-open');
+                }
+            });
+        }
+    }
+    
+    // INITITIALIZATIONS
     initCommon();
     initTheme();
     initSession();
     initStories();
     initCreatePost();
     initFeed();
+    initPDFPreviews();
+    initInlineEdit();
+    initDeletePost();
+    initMediaModal();
+    initPostReactions();
 })();

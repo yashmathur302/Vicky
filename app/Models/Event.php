@@ -40,7 +40,7 @@ class Event extends Model
             'end_at' => 'datetime',
             'going_count' => 'integer',
             'interested_count' => 'integer',
-            'location_name' => 'encrypted',
+            // 'location_name' => 'encrypted',
         ];
     }
 

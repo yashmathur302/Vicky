@@ -13,7 +13,7 @@
     $storyAvatar = asset('frontend/images/default-avatar.svg');
 @endphp
 
-<section class="tc-card tc-stories" aria-label="Stories">
+<section class="app-card tc-stories" aria-label="Stories">
     <button type="button" class="tc-stories__arrow tc-stories__arrow--prev" id="storiesPrev" aria-label="Previous stories" hidden>
         <i class="fas fa-chevron-left"></i>
     </button>

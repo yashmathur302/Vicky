@@ -81,7 +81,7 @@
                     <div class="tc-menu__list">
                         @foreach ($navNotifications as $note)
                             <a href="#" class="dropdown-item {{ $note['unread'] ? 'tc-item--unread' : '' }}">
-                                <img src="{{ $avatar }}" alt="" class="tc-avatar tc-avatar--md">
+                                <img src="{{ $avatar }}" alt="" class="user-avatar avatar-md">
                                 <span class="tc-item__body">
                                     <strong>{{ $note['name'] }}</strong> {{ $note['text'] }}
                                     <span class="tc-item__time">{{ $note['time'] }}</span>
@@ -106,7 +106,7 @@
                     <div class="tc-menu__list">
                         @foreach ($navMessages as $msg)
                             <a href="#" class="dropdown-item">
-                                <img src="{{ $avatar }}" alt="" class="tc-avatar tc-avatar--md">
+                                <img src="{{ $avatar }}" alt="" class="user-avatar avatar-md">
                                 <span class="tc-item__body">
                                     <strong>{{ $msg['name'] }}</strong>
                                     <span class="tc-item__text">{{ $msg['text'] }}</span>
@@ -126,11 +126,11 @@
             <div class="dropdown">
                 <button type="button" class="tc-avatar-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                         aria-expanded="false" aria-label="Account menu">
-                    <img src="{{ $myAvatar }}" alt="" class="tc-avatar tc-avatar--sm">
+                    <img src="{{ $myAvatar }}" alt="" class="user-avatar avatar-sm">
                 </button>
                 <div class="dropdown-menu dropdown-menu-end tc-menu tc-menu--profile">
                     <a href="#" class="tc-profile-link">
-                        <img src="{{ $myAvatar }}" alt="" class="tc-avatar tc-avatar--md">
+                        <img src="{{ $myAvatar }}" alt="" class="user-avatar avatar-md">
                         <span>
                             <strong>{{ $authName }}</strong>
                             <small>{{ $authHandle }}</small>

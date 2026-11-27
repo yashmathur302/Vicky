@@ -13,7 +13,6 @@ use App\Http\Controllers\Frontend\PostController;
 // });
 
 // Guest routes
-// Route::middleware('frontend.guest')->controller(FrontendAuthController::class)->group(function () {
 Route::middleware('guest:web')->controller(FrontendAuthController::class)->group(function () {
     Route::get('/login', 'getLogin')->name('login');
     Route::post('/login-submit', 'postLogin')->name('login.submit');
@@ -45,8 +44,6 @@ Route::controller(FrontendAuthController::class)->group(function () {
         ->name('verification.verify');
 });
 
-// Authenticated routes
-// Route::middleware(['auth', 'check.user', 'check.banned'])->group(function () {
 Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function () {
 
     Route::get('/keep-active', function() { return response()->json(['status' => 'active']); })->name('keep.active');
@@ -54,7 +51,12 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     Route::post('/logout', [FrontendAuthController::class, 'postLogout'])->name('logout');
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     Route::get('/feed', [HomeController::class, 'feed'])->middleware('throttle:60,1')->name('feed.load');
+    
     Route::post('/post/store', [PostController::class, 'store'])->name('post.store');
+    Route::delete('/post/delete/{id}', [PostController::class, 'destroy'])->name('post.destroy');
+    Route::put('/post/{id}', [PostController::class, 'update'])->name('post.update');
+    Route::post('/post/like', [PostController::class, 'toggleLike'])->name('post.like');
+    Route::get('/post/{id}/likes', [PostController::class, 'getLikesData'])->name('post.likes.data');
 
     Route::post('/email/verification-notification', [FrontendAuthController::class, 'resendVerificationEmail'])
         ->middleware(['throttle:1,1'])

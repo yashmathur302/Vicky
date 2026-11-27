@@ -27,9 +27,6 @@ use App\Mail\PasswordResetSuccessMail;
 class AuthController extends Controller
 
 {
-
-    //Show the login page
-
     public function getLogin()
     {
         return view('admin.auth.login');
@@ -57,13 +54,9 @@ class AuthController extends Controller
     // Show the Forgot Password Page
 
     public function getForgotPassword()
-
     {
-
         return view('admin.auth.forgot-password');
-
     }
-
 
 
     public function postForgotPassword(AdminForgotPasswordRequest $request)
@@ -73,15 +66,12 @@ class AuthController extends Controller
 
         // Business Logic
         $user = User::where('email_hash', blind_hash($request->email))->where('user_role', 'admin')->first();
-        
-        // $user = User::where('email_hash', blind_hash($request->email))->first();
-        // $user = User::where('email', $request->email)->where('user_role', 'admin')->first();
 
         if ($user) {
             $token = Str::random(64);
 
             DB::table('password_reset_tokens')->updateOrInsert(
-                ['email' => $request->email],
+                ['email' => blind_hash(strtolower(trim($request->email)))], // FIX: Hashed email
                 [
                     'token' => Hash::make($token), 
                     'created_at' => Carbon::now()
@@ -113,7 +103,8 @@ class AuthController extends Controller
     public function getResetPassword(Request $request, string $token)
     {
         $email = strtolower(trim($request->email));
-        $tokenData = DB::table('password_reset_tokens')->where('email', $email)->first();
+        $tokenData = DB::table('password_reset_tokens')->where('email', blind_hash($email))->first();
+        // $tokenData = DB::table('password_reset_tokens')->where('email', $email)->first();
 
         if (!$tokenData || !Hash::check($token, $tokenData->token) || Carbon::parse($tokenData->created_at)->addMinutes(2)->isPast()) {
             return redirect()->route('admin.forgot.password.index')->with('error', 'The password reset link has expired or is invalid. Please request a new one.');
@@ -128,16 +119,15 @@ class AuthController extends Controller
 
             // Agar first click ko 60 seconds se zyada ho chuke hain
             if ($secondsElapsed > 60) {
-                DB::table('password_reset_tokens')->where('email', $email)->delete();
+                DB::table('password_reset_tokens')->where('email', blind_hash($email))->delete();
+                // DB::table('password_reset_tokens')->where('email', $email)->delete();
                 Cache::forget($cacheKey);
 
                 return redirect()->route('admin.forgot.password.index')->with('error', 'Your password reset session expired 60 seconds after opening the link. Please request a new one.');
             }
         } else {
-            // First time link click hone par timestamp store karein (valid for 2 mins)
             Cache::put($cacheKey, now()->timestamp, 120);
         }
-        // ==========================================
 
         return view('admin.auth.reset-password', compact('token', 'email'));
     }
@@ -145,7 +135,8 @@ class AuthController extends Controller
     public function postResetPassword(AdminResetPasswordRequest $request)
     {
         $email = strtolower(trim($request->email));
-        $resetRecord = DB::table('password_reset_tokens')->where('email', $email)->first();
+        $resetRecord = DB::table('password_reset_tokens')->where('email', blind_hash($email))->first();
+        // $resetRecord = DB::table('password_reset_tokens')->where('email', $email)->first();
 
         // 1. Default Expiry Check (2 Minutes)
         if (!$resetRecord || !Hash::check($request->token, $resetRecord->token) || Carbon::parse($resetRecord->created_at)->addMinutes(2)->isPast()) {
@@ -162,7 +153,8 @@ class AuthController extends Controller
             $firstClickedAt = Cache::get($cacheKey);
 
             if (now()->timestamp - $firstClickedAt > 60) {
-                DB::table('password_reset_tokens')->where('email', $email)->delete();
+                DB::table('password_reset_tokens')->where('email', blind_hash($email))->delete();
+                // DB::table('password_reset_tokens')->where('email', $email)->delete();
                 Cache::forget($cacheKey);
 
                 return response()->json([
@@ -209,7 +201,8 @@ class AuthController extends Controller
             }
 
             // Cleanup token & click timestamp
-            DB::table('password_reset_tokens')->where('email', $email)->delete();
+            DB::table('password_reset_tokens')->where('email', blind_hash($email))->delete();
+            // DB::table('password_reset_tokens')->where('email', $email)->delete();
             Cache::forget($cacheKey);
 
             return response()->json([
@@ -222,156 +215,5 @@ class AuthController extends Controller
             return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
         }
     }
-
-    // public function postResetPassword(AdminResetPasswordRequest $request)
-    // {
-    //     $email = strtolower(trim($request->email));
-    //     $resetRecord = DB::table('password_reset_tokens')->where('email', $email)->first();
-
-    //     if (!$resetRecord || !Hash::check($request->token, $resetRecord->token) || Carbon::parse($resetRecord->created_at)->addMinutes(2)->isPast()) {
-    //         return response()->json([
-    //             'message' => 'Your session has expired. Please request a new link.',
-    //             'redirect' => route('admin.forgot.password.index')
-    //         ], 422);
-    //     }
-
-    //     // 2. FORM SUBMIT PAR 60-SECONDS CHECK
-    //     $cacheKey = 'admin-reset-click|' . $email;
-
-    //     if (Cache::has($cacheKey)) {
-    //         $firstClickedAt = Cache::get($cacheKey);
-
-    //         if (now()->timestamp - $firstClickedAt > 60) {
-    //             DB::table('password_reset_tokens')->where('email', $email)->delete();
-    //             Cache::forget($cacheKey);
-
-    //             return response()->json([
-    //                 'message' => 'Your session expired because it took longer than 60 seconds to submit. Please request a new link.',
-    //                 'redirect' => route('admin.forgot.password.index')
-    //             ], 422);
-    //         }
-    //     }
-
-    //     try {
-    //         $user = User::where('email_hash', blind_hash($email))->first();
-
-    //         if ($user) {
-    //             // Prevent exact same password reuse
-    //             if (Hash::check($request->password, $user->password)) {
-    //                 return response()->json(['message' => 'Your new password cannot be exactly the same as your current password.'], 422);
-    //             }
-
-    //             $user->password = Hash::make($request->password);
-
-    //             if ($request->boolean('logout_all_devices')) {
-    //                 // 1. Remember Token naya generate karein taaki purane 'Remember Me' cookies invalidate ho jayein
-    //                 $user->setRememberToken(Str::random(60));
-
-    //                 // 2. Agar database sessions driver use ho raha hai, toh DB sessions delete karein
-    //                 if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
-    //                     DB::table('sessions')->where('user_id', $user->id)->delete();
-    //                 }
-    //             }
-
-    //             $user->save();
-
-    //             // Clear previous security lockouts on successful reset
-    //             RateLimiter::clear('login-attempts|' . $user->id);
-    //             Cache::forget('lock-level|' . $user->id);
-    //             Cache::forget('hard-lock|' . $user->id);
-    //         }
-
-    //         // Single-use token and session cleanup
-    //         DB::table('password_reset_tokens')->where('email', $email)->delete(); 
-    //         Cache::forget($cacheKey);
-
-    //         return response()->json([
-    //             'message' => 'Password reset successfully! Redirecting...',
-    //             'redirect' => route('admin.auth.login')
-    //         ]);
-
-    //     } catch (\Exception $e) {
-    //         SmartLog::throttledError('Password Reset Error: ' . $e->getMessage(), [], 60);
-    //         return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
-    //     }
-    // }
-
-
-
-    //Process the New Password Submission
-
-    // public function postResetPassword(AdminResetPasswordRequest $request)
-
-    // {
-
-    //     // Validation automatically passed
-
-    //     $resetRecord = DB::table('password_reset_tokens')->where('email', $request->email)->first();
-
-
-
-    //     if (!$resetRecord || !Hash::check($request->token, $resetRecord->token) || Carbon::parse($resetRecord->created_at)->addMinutes(15)->isPast()) {
-
-    //         return response()->json([
-
-    //             'message' => 'Your session has expired. Please request a new link.',
-
-    //             'redirect' => route('admin.forgot.password.index') 
-
-    //         ], 422);
-
-    //     }
-
-
-
-    //     try {
-
-    //         // $user = User::where('email', $request->email)->first();
-
-    //         $user = User::where('email_hash', blind_hash($request->email))->first();
-
-    //         if ($user) {
-
-    //             if (Hash::check($request->password, $user->password)) {
-
-    //                 return response()->json([ 'message' => 'Your new password cannot be exactly the same as your current password.'], 422);
-
-    //             }
-
-    //             $user->password = Hash::make($request->password);
-
-    //             $user->save();
-
-    //             RateLimiter::clear('login-attempts|' . $user->id);
-    //             Cache::forget('lock-level|' . $user->id);
-    //             Cache::forget('hard-lock|' . $user->id);
-
-    //         }
-
-    //         DB::table('password_reset_tokens')->where('email', $request->email)->delete();
-
-
-
-    //         return response()->json([
-
-    //             'message' => 'Password reset successfully! Redirecting...',
-
-    //             'redirect' => route('admin.auth.login')
-
-    //         ]);
-
-
-
-    //     } catch (\Exception $e) {
-
-    //         // Log::error('Password Reset Error: ' . $e->getMessage());
-
-    //         SmartLog::throttledError('Password Reset Error: ' . $e->getMessage(), [], 60);
-
-    //         return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
-
-    //     }
-
-    // }
 
 }

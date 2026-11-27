@@ -18,7 +18,7 @@
 <aside class="tc-aside d-none d-lg-block" aria-label="Suggestions">
 
     {{-- People you may know (DB se) --}}
-    <section class="tc-card tc-widget">
+    <section class="app-card tc-widget">
         <div class="tc-widget__head">
             <h2>People you may know</h2>
             <a href="#">See all</a>
@@ -26,8 +26,8 @@
 
         @forelse ($suggestions as $person)
             <div class="tc-person">
-                {{-- <img src="{{ $sideAvatar }}" alt="" class="tc-avatar tc-avatar--md" loading="lazy"> --}}
-                <img src="{{ $person->avatar_url }}" alt="" class="tc-avatar tc-avatar--md" loading="lazy">
+                <img src="{{ $person->avatar_url }}" alt="" class="user-avatar avatar-md" loading="lazy">
+                <!--<img src="{{ $person->avatar_url }}" alt="" class="tc-avatar tc-avatar--md" loading="lazy">-->
                 <div class="tc-person__info">
                     <strong>{{ $person->name }}</strong>
                     <small>{{ '@' . $person->username }}</small>
@@ -40,7 +40,7 @@
     </section>
 
     {{-- Upcoming events --}}
-    {{-- <section class="tc-card tc-widget">
+    {{-- <section class="app-card tc-widget">
         <div class="tc-widget__head">
             <h2>Upcoming events</h2>
             <a href="#">See all</a>
@@ -57,12 +57,13 @@
     </section> --}}
 
     {{-- Online now (design only) --}}
-    <section class="tc-card tc-widget">
+    <section class="app-card tc-widget">
         <div class="tc-widget__head"><h2>Online now</h2></div>
         <div class="tc-online-grid">
             @foreach ($onlineNow as $name)
                 <a href="#" class="tc-av-wrap" title="{{ $name }}">
-                    <img src="{{ $sideAvatar }}" alt="{{ $name }}" class="tc-avatar tc-avatar--md" loading="lazy">
+                    <img src="{{ $sideAvatar }}" alt="{{ $name }}" class="user-avatar avatar-md" loading="lazy">
+                    <!--<img src="{{ $sideAvatar }}" alt="{{ $name }}" class="tc-avatar tc-avatar--md" loading="lazy">-->
                     <span class="tc-online" aria-label="Online"></span>
                 </a>
             @endforeach
@@ -70,7 +71,7 @@
     </section>
 
     {{-- Trending --}}
-    <section class="tc-card tc-widget">
+    <section class="app-card tc-widget">
         <div class="tc-widget__head"><h2>Trending topics</h2></div>
         @foreach ($trends as $trend)
             <a href="#" class="tc-trend">

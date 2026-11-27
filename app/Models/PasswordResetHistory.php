@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\SmartLog;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+class PasswordResetHistory extends Model
+{
+    // 120 = 2 minute
+    public const LINK_EXPIRY_SECONDS = 120;
+
+    protected $table = 'password_reset_histories';
+
+    protected $fillable = [
+        'user_id',
+        'token_hash',
+        'ip_address',
+        'status',
+        'created_at',
+    ];
+
+    protected $casts = [
+        'ip_address' => 'encrypted',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public static function syncExpiredStatuses(bool $force = false): void
+    {
+        try {
+            if (!$force && !Cache::add('sync_password_reset_expired', true, 30)) {
+                return;
+            }
+
+            if ($force) {
+                Cache::put('sync_password_reset_expired', true, 30);
+            }
+
+            $cutoff = now()->subSeconds(self::LINK_EXPIRY_SECONDS);
+
+            // 1. Overdue pending records ko 'expired' mark karo
+            self::where('status', 'pending')
+                ->where('created_at', '<=', $cutoff)
+                ->update(['status' => 'expired']);
+
+            // 2. Unke dead tokens ko password_reset_tokens se hatao
+            DB::table('password_reset_tokens')
+                ->where('created_at', '<=', $cutoff)
+                ->delete();
+        } catch (\Throwable $e) {
+            SmartLog::throttledError('PasswordResetHistory Sync Failed: ' . $e->getMessage(), [], 60);
+        }
+    }
+}

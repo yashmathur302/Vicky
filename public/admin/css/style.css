@@ -211,18 +211,9 @@ input[type="password"]::-ms-clear {
     display: none !important;
 }
 
-/* .dropify-wrapper .dropify-errors-container {
-        display: none !important;
-    } */
-
-/* Forcefully hide Dropify internal error box */
+.dropify-wrapper .dropify-message .dropify-error,
 .dropify-wrapper .dropify-errors-container {
     display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
 }
 
 
