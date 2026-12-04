@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\URL;
 use App\Extensions\SecureDatabaseSessionHandler;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Database\ConnectionInterface;
+use App\View\Composers\SidebarLeftComposer;
+use Illuminate\Support\Facades\View;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('frontend.partials.sidebar-left', SidebarLeftComposer::class);
+        
         if (config('app.env') === 'production' || str_contains(config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }

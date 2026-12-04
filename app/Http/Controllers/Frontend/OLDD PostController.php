@@ -13,17 +13,17 @@ use App\Support\SmartLog;
 use App\Models\PostLike;
 use App\Models\Follower;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class PostController extends Controller
 {
     public function store(Request $request)
     {
-        // Validate Payload
+        // 1. Validate Payload (Max 6 files overall)
         $validator = Validator::make($request->all(), [
             'content'  => 'nullable|string|max:5000|required_without:media',
-            'media'    => 'nullable|array|max:10|required_without:content',
-            'media.*'  => 'file|mimes:jpeg,png,webp,gif,mp4,webm,pdf|max:51200', // 50MB
-            // 'media.*'  => 'file|mimes:jpeg,png,webp,gif,mp4,webm,pdf,doc,docx,ppt,pptx,xls,xlsx,txt|max:51200', // 50MB max for video, others handled below
+            'media'    => 'nullable|array|max:6|required_without:content',
+            'media.*'  => 'file|mimes:jpeg,jpg,png,webp,gif,mp4,webm,pdf|max:51200',
             'privacy'  => 'required|in:public,friends,private',
             'feeling'  => 'nullable|string|max:50',
             'location' => 'nullable|string|max:120',
@@ -33,28 +33,51 @@ class PostController extends Controller
             return response()->json(['message' => $validator->errors()->first()], 422);
         }
 
-        try {
-            $user = Auth::user();
-            
-            // 2. Smart Post Type Determination
-            $postType = 'text';
-            $mediaFiles = $request->file('media') ?? [];
-            
-            foreach ($mediaFiles as $file) {
-                $ext = strtolower($file->getClientOriginalExtension());
-                if (in_array($ext, ['mp4', 'webm'])) {
-                    $postType = 'video';
-                    break; // Video takes highest priority in mixed media
-                } elseif (in_array($ext, ['pdf'])) {
-                // } elseif (in_array($ext, ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'])) {
-                    $postType = 'document';
-                    break;
-                } else {
-                    $postType = 'image';
+        $mediaFiles = $request->file('media') ?? [];
+        $counts = ['image' => 0, 'video' => 0, 'document' => 0];
+
+        foreach ($mediaFiles as $file) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            $sizeMB = $file->getSize() / 1048576;
+
+            if (in_array($ext, ['mp4', 'webm'], true)) {
+                $counts['video']++;
+                if ($sizeMB > 50) {
+                    return response()->json(['message' => 'Video size cannot exceed 50 MB.'], 422);
+                }
+            } elseif ($ext === 'pdf') {
+                $counts['document']++;
+                if ($sizeMB > 10) {
+                    return response()->json(['message' => 'PDF document size cannot exceed 10 MB.'], 422);
+                }
+            } else {
+                $counts['image']++;
+                if ($sizeMB > 5) {
+                    return response()->json(['message' => 'Each image must be under 5 MB.'], 422);
                 }
             }
+        }
 
-            // 3. Create the Post
+        // Strict Mutual Exclusivity Check (Cannot mix Image, Video, or PDF)
+        $activeCategories = array_filter($counts);
+        if (count($activeCategories) > 1) {
+            return response()->json(['message' => 'You cannot mix photos, videos, and PDF documents in a single post.'], 422);
+        }
+        if ($counts['image'] > 6) {
+            return response()->json(['message' => 'You can upload a maximum of 6 images per post.'], 422);
+        }
+        if ($counts['video'] > 1) {
+            return response()->json(['message' => 'Only 1 video is allowed per post.'], 422);
+        }
+        if ($counts['document'] > 1) {
+            return response()->json(['message' => 'Only 1 PDF document is allowed per post.'], 422);
+        }
+
+        try {
+            $user = Auth::user();
+            $postType = !empty($activeCategories) ? array_key_first($activeCategories) : 'text';
+
+            // Create the Post
             $post = Post::create([
                 'user_id'       => $user->id,
                 'post_type'     => $postType,
@@ -64,24 +87,21 @@ class PostController extends Controller
                 'location_name' => $request->input('location'),
             ]);
 
-            // 4. Handle Media Uploads
+            // Handle Media Uploads
             $formattedMedia = [];
             $formattedDoc = null;
 
             foreach ($mediaFiles as $file) {
                 $ext = strtolower($file->getClientOriginalExtension());
                 
-                // Extra size validations per file type
                 $sizeMB = $file->getSize() / 1048576;
                 if (in_array($ext, ['jpeg', 'png', 'webp', 'gif']) && $sizeMB > 5) continue;
                 if (in_array($ext, ['pdf']) && $sizeMB > 10) continue;
 
-                // Determine media type for DB
                 if (in_array($ext, ['mp4', 'webm'])) $mediaType = 'video';
                 elseif (in_array($ext, ['pdf'])) $mediaType = 'document';
                 else $mediaType = 'image';
 
-                // Store file
                 $filename = $file->hashName();
                 $file->storeAs('posts/media', $filename, 'public');
 
@@ -91,7 +111,6 @@ class PostController extends Controller
                     'media_type' => $mediaType,
                 ]);
 
-                // Format for frontend response (Dynamically build full URL)
                 $fullUrl = asset('storage/posts/media/' . $filename);
 
                 if ($mediaType === 'document') {
@@ -105,13 +124,13 @@ class PostController extends Controller
                     $formattedMedia[] = ['type' => $mediaType, 'url' => $fullUrl];
                 }
             }
-
-            // 5. Format Post for Blade Partial (Mapping DB to Dummy Array Structure)
+            
             $formattedPost = [
                 'id'             => $post->id,
                 'author_id'      => $user->id,
                 'author'         => $user->name,
-                'avatar'         => asset('frontend/images/default-avatar.svg'), // Dynamic baad me karenge
+                'avatar'         => $user->avatar_url ?: asset('frontend/images/default-avatar.svg'),
+                // 'avatar'         => asset('frontend/images/default-avatar.svg'),
                 'time'           => 'Just now',
                 'audience'       => $post->privacy,
                 'text'           => $post->caption,
@@ -142,26 +161,30 @@ class PostController extends Controller
             return response()->json(['message' => 'Something went wrong while posting.'], 500);
         }
     }
-
+    
     public function destroy($id)
     {
         try {
-            // Security: Find post ONLY if it belongs to logged in user
             $post = Post::where('id', $id)
-                        ->where('user_id', Auth::id())
-                        ->firstOrFail();
+                ->where('user_id', Auth::id())
+                ->firstOrFail();
 
-            // Magic: Delete call karte hi Model ka 'deleting' event trigger hoga
-            $post->delete();
+            DB::transaction(fn () => $post->delete());
 
             return response()->json([
-                'status' => 200,
-                'message' => 'Post deleted successfully.'
+                'status'  => 200,
+                'message' => 'Post deleted successfully.',
             ]);
 
-        } catch (\Exception $e) {
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Post not found or already deleted.',
+            ], 404);
+        } catch (\Throwable $e) {
             SmartLog::throttledError('Post Delete Error: ' . $e->getMessage());
-            return response()->json(['message' => 'Unable to delete post right now.'], 500);
+            return response()->json([
+                'message' => 'Unable to delete post right now.',
+            ], 500);
         }
     }
 
@@ -169,7 +192,7 @@ class PostController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'content' => 'nullable|string|max:5000',
-            'privacy' => 'required|in:public,friends,private',
+            'privacy' => 'sometimes|required|in:public,friends,private',
         ]);
 
         if ($validator->fails()) {
@@ -178,11 +201,34 @@ class PostController extends Controller
 
         try {
             // Security: Ensure only the owner can edit
+            // $post = Post::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+
+            // if ($request->has('content')) {
+            //     $post->caption = $request->input('content');
+            // }
+            // if ($request->filled('privacy')) {
+            //     $post->privacy = $request->input('privacy');
+            // }
+            // $post->save();
+            
+            // Security: Ensure only the owner can edit
             $post = Post::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
 
-            $post->caption = $request->input('content');
-            $post->privacy = $request->input('privacy');
-            // Ensure you have an 'is_edited' boolean or rely on updated_at in the future.
+            if ($request->has('content')) {
+                $newContent = trim((string) $request->input('content', ''));
+
+                // Text-only post (bina photo/video/PDF ke) ko blank save hone se roko
+                if ($newContent === '' && !$post->media()->exists()) {
+                    return response()->json([
+                        'message' => 'A text-only post cannot be empty. Please write something or delete the post.'
+                    ], 422);
+                }
+
+                $post->caption = $newContent !== '' ? $newContent : null;
+            }
+            if ($request->filled('privacy')) {
+                $post->privacy = $request->input('privacy');
+            }
             $post->save();
 
             // Map privacy to icons for immediate frontend sync
@@ -192,11 +238,11 @@ class PostController extends Controller
                 'private' => 'fa-lock'
             ];
 
-            // 1. Text ko pehle XSS safe banayein
+            // text ko pehle XSS safe banayein
             $rawText = $post->caption ?? '';
             $escapedText = e($rawText);
             
-            // 2. Smart Regex: 'http://', 'www.', aur 'domain.com' teeno pakad lega
+            // Smart Regex: 'http://', 'www.', aur 'domain.com' teeno pakad lega
             $linkedText = preg_replace_callback('/(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/i', function($matches) {
                 $url = $matches[1];
                 // Agar user ne http:// nahi lagaya, toh JS / Laravel error na de, hum automatically prefix kar denge
@@ -212,15 +258,6 @@ class PostController extends Controller
                 'privacy' => $post->privacy,
                 'icon'    => $iconMap[$post->privacy] ?? 'fa-earth-asia'
             ]);
-
-            // return response()->json([
-            //     'status'  => 200,
-            //     'message' => 'Post updated successfully.',
-            //     'raw'     => $post->caption ?? '',
-            //     'html'    => nl2br(e($post->caption ?? '')),
-            //     'privacy' => $post->privacy,
-            //     'icon'    => $iconMap[$post->privacy] ?? 'fa-earth-asia'
-            // ]);
 
         } catch (\Exception $e) {
             SmartLog::throttledError('Post Update Error: ' . $e->getMessage());
@@ -315,7 +352,8 @@ class PostController extends Controller
                 return response()->json(['message' => 'Unauthorized access.'], 403);
             }
             
-            $likes = PostLike::with('user')
+            // $likes = PostLike::with('user')
+            $likes = PostLike::with('user.userInfo')
                 ->where('post_id', $post->id)
                 ->whereHas('user', function ($q) {
                     $q->whereNull('deleted_at')

@@ -253,38 +253,36 @@
         var DOC_EXT      = ['pdf'];
         var ACCEPT_MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm';
         var ACCEPT_DOCS  = '.pdf';
-        // var DOC_EXT      = ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'];
-        // var ACCEPT_DOCS  = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt';
 
-        var content      = document.getElementById('cpContent');
-        var fileInput    = document.getElementById('cpFiles');
-        var thumbs       = document.getElementById('cpThumbs');
-        var errorBox     = document.getElementById('cpError');
-        var submitBtn    = document.getElementById('cpSubmit');
-        var pickMediaBtn = document.getElementById('cpPickMedia');
-        var pickDocBtn   = document.getElementById('cpPickDoc');
-        var feelingBtn   = document.getElementById('cpToggleFeeling');
-        var feelingBar   = document.getElementById('cpFeelingBar');
-        var feelingInput = document.getElementById('cpFeelingInput');
-        var feelingTag   = document.getElementById('cpFeelingTag');
-        var feelingText  = document.getElementById('cpFeelingText');
-        var feelingClear = document.getElementById('cpFeelingClear');
-        var locationBtn  = document.getElementById('cpToggleLocation');
-        var locationRow  = document.getElementById('cpLocationRow');
-        var locationIn   = document.getElementById('cpLocationInput');
+       var content      = document.getElementById('postContentInput');
+        var fileInput    = document.getElementById('postMediaInput');
+        var thumbs       = document.getElementById('postMediaPreviews');
+        var errorBox     = document.getElementById('postFormError');
+        var submitBtn    = document.getElementById('postSubmitBtn');
+        var pickMediaBtn = document.getElementById('pickMediaBtn');
+        var pickDocBtn   = document.getElementById('pickDocBtn');
+        var feelingBtn   = document.getElementById('toggleFeelingBtn');
+        var feelingBar   = document.getElementById('feelingOptionsList');
+        var feelingInput = document.getElementById('postFeelingInput');
+        var feelingTag   = document.getElementById('selectedFeelingBadge');
+        var feelingText  = document.getElementById('selectedFeelingText');
+        var feelingClear = document.getElementById('clearFeelingBtn');
+        var locationBtn  = document.getElementById('toggleLocationBtn');
+        var locationRow  = document.getElementById('postLocationWrapper');
+        var locationIn   = document.getElementById('postLocationInput');
 
-        var lightbox = document.getElementById('cpLightbox');
-        var lbStage  = document.getElementById('cpLbStage');
-        var lbTitle  = document.getElementById('cpLbTitle');
-        var lbCount  = document.getElementById('cpLbCount');
-        var lbPrev   = document.getElementById('cpLbPrev');
-        var lbNext   = document.getElementById('cpLbNext');
-        var lbClose  = document.getElementById('cpLbClose');
+        var lightbox = document.getElementById('attachmentLightbox');
+        var lbStage  = document.getElementById('lightboxStage');
+        var lbTitle  = document.getElementById('lightboxTitle');
+        var lbCount  = document.getElementById('lightboxCount');
+        var lbPrev   = document.getElementById('lightboxPrevBtn');
+        var lbNext   = document.getElementById('lightboxNextBtn');
+        var lbClose  = document.getElementById('lightboxCloseBtn');
 
-        var items      = [];    // { file, kind: 'image' | 'video' | 'doc', ext, url (sirf image/video) }
-        var discarding = false; // true = user ne "Discard" confirm kar diya
+        var items      = [];
+        var discarding = false;
         var lbIndex    = -1;
-        var lbBlobUrl  = null;  // lightbox me document ke liye temporary URL
+        var lbBlobUrl  = null;
         var lbOpener   = null;
 
         // ----- helpers -----
@@ -328,10 +326,6 @@
             pickMediaBtn.style.opacity = pickMediaBtn.disabled ? '0.4' : '1';
             pickDocBtn.style.opacity   = pickDocBtn.disabled ? '0.4' : '1';
         }
-        
-        // function refresh() {
-        //     submitBtn.disabled = !(content.value.trim() || items.length);
-        // }
 
         // ----- files -----
         function syncInput() {
@@ -342,10 +336,10 @@
 
         function buildTile(it, index) {
             var box = document.createElement('div');
-            box.className = 'tc-thumb';
+            box.className = 'upload-thumb';
 
             if (it.kind === 'doc') {
-                box.classList.add('tc-thumb--doc');
+                box.classList.add('upload-thumb-doc');
                 var icon = document.createElement('i');
                 icon.className = 'fas fa-file-lines';
                 var name = document.createElement('span');
@@ -368,7 +362,7 @@
 
             var open = document.createElement('button');
             open.type = 'button';
-            open.className = 'tc-thumb__open';
+            open.className = 'upload-thumb-open';
             open.setAttribute('aria-label', 'Preview ' + it.file.name);
             open.addEventListener('click', function () { openLightbox(index, open); });
             box.appendChild(open);
@@ -511,7 +505,7 @@
 
         function buildFilePanel(it) {
             var panel = document.createElement('div');
-            panel.className = 'tc-lightbox__file';
+            panel.className = 'lightbox-file-card';
 
             var icon = document.createElement('i');
             icon.className = 'fas fa-file-lines';
@@ -696,7 +690,8 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Posting...';
 
-            var submitUrl = form.dataset.actionUrl;
+            var submitUrl = form.getAttribute('action');
+            // var submitUrl = form.dataset.actionUrl;
 
             fetch(submitUrl, {
                 method: 'POST',
@@ -737,15 +732,6 @@
                             window.applySeeMoreToPosts(feedList);
                         }
                     }
-
-                    // var feedList = document.getElementById('feedList');
-                    // if (feedList && res.body.html) {
-                    //     feedList.insertAdjacentHTML('afterbegin', res.body.html);
-                        
-                    //     if (typeof initPDFPreviews === 'function') {
-                    //         initPDFPreviews();
-                    //     }
-                    // }
                     
                     window.showToastMessage('success', res.body.message);
                 } else {
@@ -763,11 +749,8 @@
             });
         });
 
-        // ==========================================
         // CREATE POST EMOJI-MART LOGIC (SMART GLOBAL POPUP)
-        // ==========================================
-        var createEmojiBtn = document.querySelector('.tc-create-emoji-btn');
-        var content = document.getElementById('cpContent'); 
+        var createEmojiBtn = document.querySelector('.composer-emoji-btn');
         
         if (createEmojiBtn && content) {
             var createEmojiPicker = document.getElementById('global-create-emoji-picker');
@@ -794,10 +777,9 @@
                 var spaceAbove = rect.top;
                 
                 // Set fixed width and default max-height
-                var pickerWidth = 350; // Standard Emoji-Mart width
-                var desiredHeight = 420; // Standard picker height
+                var pickerWidth = 350;
+                var desiredHeight = 420;
                 
-                // Align right edge with the button
                 createEmojiPicker.style.right = (window.innerWidth - rect.right) + 'px';
 
                 if (spaceBelow >= desiredHeight || spaceBelow > spaceAbove) {
@@ -848,17 +830,6 @@
                                 content.focus();
                                 content.dispatchEvent(new Event('input'));
                             }
-                            // onEmojiSelect: function(emoji) {
-                            //     var char = emoji.native;
-                            //     var start = content.selectionStart;
-                            //     var end = content.selectionEnd;
-                            //     var val = content.value;
-                                
-                            //     content.value = val.substring(0, start) + char + val.substring(end);
-                            //     content.selectionStart = content.selectionEnd = start + char.length;
-                            //     content.focus();
-                            //     content.dispatchEvent(new Event('input')); 
-                            // }
                         };
                         var picker = new EmojiMart.Picker(pickerOptions);
                         
@@ -1063,18 +1034,18 @@
         
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        var viewers = document.querySelectorAll('.tc-pdf-viewer:not([data-rendered="true"])');
-        
+        var viewers = document.querySelectorAll('.post-pdf-viewer:not([data-rendered="true"])');
+
         viewers.forEach(function (viewer) {
             viewer.dataset.rendered = "true";
             var url = viewer.dataset.pdfUrl;
-            var canvas = viewer.querySelector('.tc-pdf-canvas');
-            var loader = viewer.querySelector('.js-pdf-loader');
-            var totalEl = viewer.querySelector('.tc-pdf-total');
-            var currentEl = viewer.querySelector('.tc-pdf-current');
-            
-            var btnPrev = viewer.querySelector('.tc-pdf-prev');
-            var btnNext = viewer.querySelector('.tc-pdf-next');
+            var canvas = viewer.querySelector('.pdf-page-canvas');
+            var loader = viewer.querySelector('.pdf-loading-spinner');
+            var totalEl = viewer.querySelector('.pdf-page-total');
+            var currentEl = viewer.querySelector('.pdf-page-current');
+        
+            var btnPrev = viewer.querySelector('.pdf-prev-btn');
+            var btnNext = viewer.querySelector('.pdf-next-btn');
 
             var pdfDoc = null;
             var pageNum = 1;
@@ -1298,6 +1269,7 @@
             var textDiv = post.querySelector('.tc-post__text');
             if (!textDiv || !bodyDiv) return;
 
+            var hasMedia = !!post.querySelector('.tc-media, .post-pdf-viewer, .tc-doc');
             var rawText = textDiv.dataset.rawText || '';
             var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
             if (!updateUrl || updateUrl === 'undefined') {
@@ -1319,14 +1291,37 @@
                     '</button>' +
                     '<div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
                 '</div>' +
-                '<div class="d-flex justify-content-end mt-2">' +
-                    '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
-                    '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
+                '<div class="d-flex align-items-center justify-content-between mt-2 gap-2">' +
+                    '<small class="text-danger tc-edit-error" hidden>Post text cannot be empty.</small>' +
+                    '<div class="ms-auto">' +
+                        '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
+                        '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
+                    '</div>' +
                 '</div>';
 
             bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
 
+            // var textarea = wrapper.querySelector('.tc-edit-textarea');
+            // textarea.value = rawText;
+            // textarea.focus();
+            // textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+
+            // textarea.addEventListener('input', function () {
+            //     this.style.height = 'auto';
+            //     this.style.height = (this.scrollHeight) + 'px';
+            // });
+            // textarea.dispatchEvent(new Event('input'));
+            
             var textarea = wrapper.querySelector('.tc-edit-textarea');
+            var saveBtn  = wrapper.querySelector('.tc-save-btn');
+            var errHint  = wrapper.querySelector('.tc-edit-error');
+
+            function syncSaveState() {
+                var isEmptyTextOnly = !hasMedia && textarea.value.trim() === '';
+                saveBtn.disabled = isEmptyTextOnly;
+                if (errHint) errHint.hidden = !isEmptyTextOnly;
+            }
+
             textarea.value = rawText;
             textarea.focus();
             textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
@@ -1334,6 +1329,7 @@
             textarea.addEventListener('input', function () {
                 this.style.height = 'auto';
                 this.style.height = (this.scrollHeight) + 'px';
+                syncSaveState();
             });
             textarea.dispatchEvent(new Event('input'));
 
@@ -1412,9 +1408,16 @@
             });
 
             // Save (AJAX)
-            var saveBtn = wrapper.querySelector('.tc-save-btn');
+            // Save (AJAX)
             saveBtn.addEventListener('click', function () {
                 var newText = textarea.value.trim();
+
+                // Extra safety guard for text-only posts
+                if (!hasMedia && newText === '') {
+                    syncSaveState();
+                    textarea.focus();
+                    return;
+                }
 
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
@@ -1449,7 +1452,13 @@
                         }
 
                         closeEditor();
-                        if (typeof window.applySeeMoreToPosts === 'function') {
+                        var moreBtn = post.querySelector('.tc-post__more');
+                        if (moreBtn) {
+                            moreBtn.hidden = true;
+                            moreBtn.textContent = 'See more';
+                        }
+                        textDiv.classList.remove('is-expanded');
+                        if (typeof window.applySeeMoreToPosts === 'function' && res.body.raw !== '') {
                             textDiv.removeAttribute('data-checked');
                             window.applySeeMoreToPosts(post);
                         }
@@ -1971,7 +1980,8 @@
                 var comments = mediaDetails.querySelector('.tc-post__comments');
 
                 var mediaWrap = originalPostNode.querySelector('.tc-media');
-                var pdfWrap = originalPostNode.querySelector('.tc-pdf-viewer');
+                var pdfWrap = originalPostNode.querySelector('.post-pdf-viewer');
+                // var pdfWrap = originalPostNode.querySelector('.tc-pdf-viewer');
 
                 var orderedNodes = [head, body, mediaWrap, pdfWrap, stats, actions, comments];
                 orderedNodes.forEach(function (node) {
@@ -2552,15 +2562,14 @@
                     ? '<span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-1">You</span>'
                     : '<button type="button" class="tc-follow" data-follow="' + u.id + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>';
 
-                return '<div class="tc-likes-user">' +
-                    '<div class="tc-likes-av-wrap">' +
+                return '<div class="likes-user-row">' +
+                    '<div class="likes-avatar-wrap">' +
                         '<img src="' + escapeHtml(u.avatar) + '" alt="" class="user-avatar avatar-md" loading="lazy">' +
-                        // '<img src="' + escapeHtml(u.avatar) + '" alt="" class="tc-avatar tc-avatar--md" loading="lazy">' +
-                        '<span class="tc-likes-av-badge" title="' + rMeta.label + '"><span class="tc-fb-rx tc-fb-rx--' + u.reaction + '"></span></span>' +
+                        '<span class="likes-avatar-badge" title="' + rMeta.label + '"><span class="tc-fb-rx tc-fb-rx--' + u.reaction + '"></span></span>' +
                     '</div>' +
-                    '<div class="tc-likes-user__info">' +
-                        '<span class="tc-likes-user__name">' + escapeHtml(u.name) + '</span>' +
-                        (u.username ? '<small class="tc-likes-user__handle">@' + escapeHtml(u.username) + '</small>' : '') +
+                    '<div class="likes-user-info">' +
+                        '<span class="likes-user-name">' + escapeHtml(u.name) + '</span>' +
+                        (u.username ? '<small class="likes-user-handle">@' + escapeHtml(u.username) + '</small>' : '') +
                     '</div>' +
                     actionHtml +
                 '</div>';
@@ -2578,7 +2587,7 @@
             }
             if (!dataUrl) return;
 
-            likesTabsEl.innerHTML = '<button type="button" class="tc-likes-tab is-active">All</button>';
+            likesTabsEl.innerHTML = '<button type="button" class="likes-tab is-active">All</button>';
             likesBodyEl.innerHTML = '<div class="d-flex justify-content-center align-items-center py-5"><div class="spinner-border text-primary" role="status"></div></div>';
 
             var bsLikesModal = bootstrap.Modal.getOrCreateInstance(likesModalEl);
@@ -2588,7 +2597,7 @@
             setTimeout(function () {
                 var backdrops = document.querySelectorAll('.modal-backdrop');
                 if (backdrops.length > 1) {
-                    backdrops[backdrops.length - 1].classList.add('tc-likes-backdrop');
+                    backdrops[backdrops.length - 1].classList.add('likes-modal-backdrop');
                 }
             }, 20);
 
@@ -2605,10 +2614,10 @@
                 var counts = data.counts || {};
                 var total = data.total || cachedModalUsers.length;
 
-                var tabsHtml = '<button type="button" class="tc-likes-tab is-active" data-likes-tab="all">All <span>' + total + '</span></button>';
+                var tabsHtml = '<button type="button" class="likes-tab is-active" data-likes-tab="all">All <span>' + total + '</span></button>';
                 Object.keys(counts).forEach(function (rType) {
                     if (counts[rType] > 0 && REACTIONS[rType]) {
-                        tabsHtml += '<button type="button" class="tc-likes-tab" data-likes-tab="' + rType + '">' +
+                        tabsHtml += '<button type="button" class="likes-tab" data-likes-tab="' + rType + '">' +
                             '<span class="tc-fb-rx tc-fb-rx--' + rType + '"></span> <span>' + counts[rType] + '</span>' +
                         '</button>';
                     }
@@ -2625,7 +2634,7 @@
             likesTabsEl.addEventListener('click', function (e) {
                 var tabBtn = e.target.closest('[data-likes-tab]');
                 if (!tabBtn) return;
-                likesTabsEl.querySelectorAll('.tc-likes-tab').forEach(function (t) {
+                likesTabsEl.querySelectorAll('.likes-tab').forEach(function (t) {
                     t.classList.toggle('is-active', t === tabBtn);
                 });
                 renderLikesUsersList(tabBtn.getAttribute('data-likes-tab'));

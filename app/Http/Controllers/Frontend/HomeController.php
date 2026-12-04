@@ -3,245 +3,177 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Models\Follower;
+use App\Models\User;
 use App\Models\Post;
+use App\Models\Follower;
+use App\Support\PostFormatter;
 use App\Models\PostLike;
-use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
 {
-    private const PAGE_SIZE = 5;
+public function index()
+{
+    $user = auth()->user();
 
-    public function index()
-    {
-        $user = Auth::user();
-
-        if (! $user) {
-            return redirect()->route('login');
-        }
-
-        // "People you may know"
-        // (functionality phase): accepted friends aur blocked users will be removed
-        $userId = $user->getAuthIdentifier();
-
-        $suggestions = User::with('userInfo')
-            ->where('user_role', 'user')
-            ->where('is_banned', false)
-            ->whereKeyNot($userId)
-            ->whereNotIn('id', Follower::where('follower_id', $userId)->select('following_id'))
-            ->latest('id')
-            ->limit(5)
-            ->get(['id', 'name', 'username']);
-
-        $feelings = [
-            'happy'      => '😊 Happy',
-            'sad'        => '😢 Sad',
-            'laughing'   => '😂 Laughing',
-            'loved'      => '😍 Loved',
-            'excited'    => '🥳 Excited',
-            'thoughtful' => '🤔 Thoughtful',
-            'motivated'  => '😤 Motivated',
-        ];
-
-        return view('frontend.home', compact('user', 'suggestions', 'feelings'));
+    if (!$user) {
+        return redirect()->route('login');
     }
 
-    public function feed(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'cursor' => ['nullable', 'integer', 'min:0'],
-        ]);
+    // suggestions for people you may know
+    $alreadyFollowing = Follower::where('follower_id', $user->id)
+    ->select('following_id');
 
-        $offset = (int) ($data['cursor'] ?? 0);
+    $suggestions = User::with('userInfo')  
+    
+        ->where('user_role', 'user')
+        ->where('is_banned', false)
+        ->where('id', '!=', $user->id)
+        ->whereNotIn('id', $alreadyFollowing)
+         ->orderBy('id', 'desc')
+        ->limit(5)              
+        ->get(['id', 'name', 'username']);
 
-        $userId = Auth::id();
-        $friendIds = []; 
+    $feelings = [
+        'happy' => '😊 Happy',
+        'sad'=> '😢 Sad',
+        'laughing' =>  '😂 Laughing',
+        'loved'=> '😍 Loved',
+        'excited' => '🥳 Excited',
+        'thoughtful'=> '🤔 Thoughtful',
+        'motivated'=> '😤 Motivated',
+    ];
 
-        // $postsQuery = Post::with(['user', 'media'])
-        $postsQuery = Post::with(['user.userInfo', 'media'])
-            ->whereHas('user', function ($q) {
-                    $q->whereNull('deleted_at')->where('is_banned', false);
-                })
-            ->where(function($query) use ($userId, $friendIds) {
-                $query->where('privacy', 'public')
-                      ->orWhere('user_id', $userId)
-                      ->orWhere(function($q) use ($friendIds) {
-                          $q->where('privacy', 'friends')
-                            ->whereIn('user_id', $friendIds);
-                      });
-            })
-            ->latest('id')
-            ->skip($offset)
-            ->take(self::PAGE_SIZE)
-            ->get();
+    // online users dummy data
+    $onlineNow = ['Chris','Robert', 'Martin','Bruce','Tom', 'Kat'];
 
-        $postIds = $postsQuery->pluck('id');
+    return view('frontend.home', compact('user','suggestions','feelings', 'onlineNow'));
+}
 
-        // 1. Current user ke reactions ek hi query me fetch karein
-        $userReactions = PostLike::whereIn('post_id', $postIds)
-            ->where('user_id', $userId)
-            ->pluck('likes_type', 'post_id');
+public function feed(Request $request)
+{
+    $request->validate([
+        'cursor'=> 'nullable|integer|min:0',
+    ]);
 
-        // 2. Har post ke active reactions ka breakdown ek hi query me fetch karein
-        $reactionStats = PostLike::whereIn('post_id', $postIds)
-            ->whereHas('user', function ($q) {
-                $q->whereNull('deleted_at')->where('is_banned', false);
-            })
-            ->select('post_id', 'likes_type', DB::raw('count(*) as total'))
-            ->groupBy('post_id', 'likes_type')
-            ->orderByDesc('total')
-            ->get()
-            ->groupBy('post_id');
+    $offset = (int) $request->get('cursor', 0);
+    $userId  =  auth()->id(); 
+    $perPage = 5;
 
-        $html = '';
-        foreach ($postsQuery as $post) {
-            $formattedMedia = [];
-            $formattedDoc = null;
+    $posts = Post::with(['user.userInfo', 'media'])
+        ->whereHas('user', function ($q) {
+            $q->whereNull('deleted_at')->where('is_banned', false);
+            
+        })
+        ->where(function ($q) use ($userId) {
+            // TODO: add friends privacy filter once Friendship logic is ready
+            $q->where('privacy', 'public')
+                ->orWhere('user_id', $userId);
+        })
+        ->orderBy('id', 'desc')
+        ->skip($offset)
+        ->take($perPage)
+        ->get();
 
-            foreach ($post->media as $media) {
-                $fullUrl = asset('storage/posts/media/' . $media->media_url);
-
-                if ($media->media_type === 'document') {
-                    $formattedDoc = [
-                        'name' => basename($media->media_url), 
-                        'ext'  => pathinfo($media->media_url, PATHINFO_EXTENSION),
-                        'size' => 'Document', 
-                        'url'  => $fullUrl
-                    ];
-                } else {
-                    $formattedMedia[] = [
-                        'type' => $media->media_type,
-                        'url'  => $fullUrl
-                    ];
-                }
-            }
-
-            $postReactionGroup = $reactionStats->get($post->id, collect());
-            $countsMap = $postReactionGroup->pluck('total', 'likes_type')->map(fn($v) => (int) $v)->toArray();
-            $totalLikes = array_sum($countsMap);
-            $topReactions = array_slice(array_keys($countsMap), 0, 3);
-            $myReaction = $userReactions->get($post->id);
-
-            $formattedPost = [
-                'id'              => $post->id,
-                'author_id'       => $post->user_id,
-                'author'          => $post->user?->name ?? 'Unknown User',
-                'avatar'          => $post->user?->avatar_url ?: asset('frontend/images/default-avatar.svg'),
-                // 'author'          => $post->user->name,
-                // 'avatar'          => asset('frontend/images/default-avatar.svg'),
-                'time'            => $post->created_at->diffForHumans(),
-                'is_edited'       => ($post->created_at && $post->updated_at) 
-                                        ? $post->updated_at->gt($post->created_at) 
-                                        : false,
-                'audience'        => $post->privacy ?? 'public',
-                'text'            => $post->caption,
-                'feeling'         => $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
-                'location'        => $post->location_name,
-                'media'           => $formattedMedia,
-                'document'        => $formattedDoc,
-                'likes'           => $totalLikes,
-                'liked'           => !empty($myReaction),
-                'user_reaction'   => $myReaction,
-                'top_reactions'   => $topReactions,
-                'reaction_counts' => $countsMap,
-                'comments_count'  => $post->comments_count ?? 0,
-                'shares'          => $post->share_count ?? 0,
-                'comments'        => [],
-            ];
-
-            $html .= view('frontend.partials.post-card', ['post' => $formattedPost])->render();
-        }
-
-        $next = $postsQuery->count() === self::PAGE_SIZE ? $offset + self::PAGE_SIZE : null;
-
-        return response()->json([
-            'html'        => $html,
-            'next_cursor' => $next,
-        ]);
+    if ($posts->isEmpty()) {
+        return response()->json([ 'html' => '','next_cursor' => null, ]);
     }
 
-    // TEMP SAMPLE DATA (design phase)
-    private function samplePosts(): array
-    {
-        $avatar      = asset('frontend/images/default-avatar.svg');
-        $placeholder = asset('frontend/images/placeholder-media.svg');
+    $postIds = $posts->pluck('id');
 
-        $people = ['Chris', 'Robert', 'Martin', 'Bruce', 'Tom', 'Kat', 'Ryan', 'Alen'];
-        $times  = ['Just now', '12 min ago', '1 hour ago', '3 hours ago', '6 hours ago', 'Yesterday', '2 days ago'];
+    $myReactions = PostLike::whereIn('post_id', $postIds)
+        ->where('user_id', $userId)
+        ->pluck('likes_type', 'post_id');
 
-        $templates = [
-            [
-                'text'     => "Uploaded the revision notes for Organic Chemistry.\nPlease go through the reaction mechanisms before Friday's test. Ask here if anything is unclear, and we will go through it together in the study group tonight. Also check the practice sheet, because the last three questions look very much like the exam pattern.",
-                'media'    => 0, 'doc' => ['name' => 'Organic-Chemistry-Notes.pdf', 'ext' => 'pdf', 'size' => '2.4 MB'],
-                'feeling'  => null, 'location' => null, 'audience' => 'public',
-            ],
-            [
-                'text'     => 'Lab day at the science block. Our team finally got the titration right!',
-                'media'    => 4, 'doc' => null,
-                'feeling'  => 'ðŸ¥³ Celebratory', 'location' => 'Science Block, Main Campus', 'audience' => 'public',
-            ],
-            [
-                'text'     => 'Does anyone have a simple way to remember the trigonometric identities?',
-                'media'    => 0, 'doc' => null,
-                'feeling'  => 'ðŸ¤” Thoughtful', 'location' => null, 'audience' => 'friends',
-            ],
-            [
-                'text'     => 'Hackathon prep has started. Sharing the problem statements and the schedule.',
-                'media'    => 2, 'doc' => ['name' => 'Hackathon-Schedule.xlsx', 'ext' => 'xlsx', 'size' => '180 KB'],
-                'feeling'  => 'ðŸ˜¤ Motivated', 'location' => null, 'audience' => 'public',
-            ],
-            [
-                'text'     => 'Library session photos from this morning.',
-                'media'    => 1, 'doc' => null,
-                'feeling'  => null, 'location' => 'Central Library', 'audience' => 'public',
-            ],
-            [
-                'text'     => 'Notes from today\'s webinar on career paths in data science.',
-                'media'    => 6, 'doc' => null,
-                'feeling'  => 'ðŸ˜Š Happy', 'location' => null, 'audience' => 'private',
-            ],
-        ];
+    $allReactions = PostLike::whereIn('post_id', $postIds)
+        ->whereHas('user', function ($q) {
+            $q->whereNull('deleted_at')->where('is_banned', false);
+        })
+        ->selectRaw('post_id, likes_type, count(*) as total')
+        ->groupBy('post_id', 'likes_type')
+        ->orderByDesc('total')
+        ->get()
+        ->groupBy('post_id');
 
-        $posts = [];
-        for ($i = 0; $i < 24; $i++) {
-            $t       = $templates[$i % count($templates)];
-            $author  = $people[$i % count($people)];
-            $media   = [];
-            for ($m = 0; $m < $t['media']; $m++) {
-                $media[] = ['type' => 'image', 'url' => $placeholder];
-            }
+    $html = '';
 
-            $comments = [];
-            if ($i % 3 !== 0) {
-                $comments[] = ['author' => $people[($i + 2) % count($people)], 'avatar' => $avatar, 'text' => 'This is really helpful, thank you!', 'time' => '1 hour ago'];
-            }
-            if ($i % 4 === 1) {
-                $comments[] = ['author' => $people[($i + 5) % count($people)], 'avatar' => $avatar, 'text' => 'Can you share more details about this?', 'time' => '30 min ago'];
-            }
+    foreach ($posts as $post) {
+        $formattedPost = PostFormatter::forFeed(
+            $post,
+            $userId,
+            $myReactions->get($post->id),
+            $allReactions->get($post->id, collect())
+        );
 
-            $posts[] = [
-                'id'             => $i + 1,
-                'author'         => $author,
-                'avatar'         => $avatar,
-                'time'           => $times[$i % count($times)],
-                'audience'       => $t['audience'],
-                'text'           => $t['text'],
-                'feeling'        => $t['feeling'],
-                'location'       => $t['location'],
-                'media'          => $media,
-                'document'       => $t['doc'],
-                'likes'          => ($i * 7) % 90 + 3,
-                'liked'          => $i % 5 === 0,
-                'comments_count' => count($comments),
-                'shares'         => $i % 4,
-                'comments'       => $comments,
-            ];
-        }
-
-        return $posts;
+        $html .= view('frontend.partials.post-card', ['post' => $formattedPost])->render();
     }
+
+    $nextCursor = $posts->count() === $perPage ? $offset + $perPage : null;
+    return response()->json([
+        'html' => $html,
+        'next_cursor' => $nextCursor,
+    ]);
+}
+
+// private function buildPostData($post,  $myReaction, $reactionRows)
+// {
+//      $mediaList = [];
+//      $docFile = null;
+
+//     foreach ($post->media as $item) {
+//         $fileUrl = asset('storage/posts/media/' . $item->media_url);
+
+//         if ($item->media_type === 'document') {
+//             $docFile = [
+//                 'name'=> basename($item->media_url),
+//                 'ext' => pathinfo($item->media_url, PATHINFO_EXTENSION),          
+//               'size' => 'Document',
+//                 'url'=> $fileUrl,
+//             ];
+//         } else {
+//           $mediaList[] = [
+//                 'type' => $item->media_type,
+//                 'url' => $fileUrl,
+//             ];
+//         }
+//     }
+
+//     $counts = [];
+//     $totalLikes = 0;
+
+//     if ($reactionRows) {
+//         foreach ($reactionRows as $row) { $cnt = (int) $row->total;
+//             $counts[$row->likes_type] = $cnt;
+//             $totalLikes += $cnt;
+//         }
+//     }
+
+//     $topReactions  = array_slice(array_keys($counts), 0, 3);
+//     $authorName = $post->user ? $post->user->name : 'Unknown User';
+//     $avatar =  ($post->user && $post->user->avatar_url) ?  $post->user->avatar_url : asset('frontend/images/default-avatar.svg');
+//     $isEdited = $post->created_at && $post->updated_at && $post->updated_at->gt($post->created_at);
+
+//     return [ 'id' => $post->id,
+//         'author_id' => $post->user_id,
+//          'author' => $authorName,
+//         'avatar'=> $avatar,
+//         'time' => $post->created_at ? $post->created_at->diffForHumans() : '',
+//         'is_edited' => $isEdited, 
+//         'audience' => $post->privacy ?? 'public',
+//         'text' => $post->caption,
+//         'feeling'=> $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
+//         'location' => $post->location_name,
+//         'media' =>  $mediaList,
+//         'document' => $docFile,
+//          'likes' =>  $totalLikes,
+//         'liked'=> !empty($myReaction),
+//         'user_reaction' => $myReaction,
+//         'top_reactions'=> $topReactions,
+//         'reaction_counts'=> $counts,
+//         'comments_count' => $post->comments_count ?? 0,
+//          'shares' => $post->share_count ?? 0,
+//         'comments' => [],
+        
+//     ];
+// }
 }

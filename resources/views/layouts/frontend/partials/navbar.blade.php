@@ -26,12 +26,20 @@
         {{-- Left: sidebar toggle (below 1200px) + brand --}}
         <div class="tc-header__start">
             <button type="button" class="tc-icon-btn tc-icon-btn--plain d-xl-none"
-                    data-bs-toggle="offcanvas" data-bs-target="#siteSidebar"
-                    aria-controls="siteSidebar" aria-label="Open menu">
+                    data-bs-toggle="offcanvas" data-bs-target="#leftSidebar"
+                    aria-controls="leftSidebar" aria-label="Open menu">
                 <i class="fas fa-bars"></i>
             </button>
-            <a href="{{ route('home') }}" class="tc-brand">{{ config('app.name', 'TeachYou') }}</a>
+            <a href="{{ route('home') }}" class="site-brand">{{ config('app.name', 'TeachYou') }}</a>
         </div>
+        <!--<div class="tc-header__start">-->
+        <!--    <button type="button" class="tc-icon-btn tc-icon-btn--plain d-xl-none"-->
+        <!--            data-bs-toggle="offcanvas" data-bs-target="#siteSidebar"-->
+        <!--            aria-controls="siteSidebar" aria-label="Open menu">-->
+        <!--        <i class="fas fa-bars"></i>-->
+        <!--    </button>-->
+        <!--    <a href="{{ route('home') }}" class="tc-brand">{{ config('app.name', 'TeachYou') }}</a>-->
+        <!--</div>-->
 
         {{-- Center: search (hidden on mobile) --}}
         <div class="tc-search d-none d-md-block">

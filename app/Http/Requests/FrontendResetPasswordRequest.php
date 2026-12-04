@@ -20,7 +20,7 @@ class FrontendResetPasswordRequest extends FormRequest
             'password' => [ 
                 'required', 
                 'confirmed', 
-                Password::min(8)->mixedCase()->numbers()->symbols(),
+                Password::min(8)->max(20)->mixedCase()->numbers()->symbols(),
                 'regex:/^\S*$/', 
             ],
         ];

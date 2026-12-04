@@ -68,7 +68,7 @@
 
             <form id="updateEventForm" action="{{ route('admin.events.update', $event->id) }}" method="POST"
 
-                enctype="multipart/form-data">
+                enctype="multipart/form-data" novalidate>
 
                 @csrf
 
@@ -91,7 +91,7 @@
                                 <div class="form-group">
                                     <label for="user_id">Admin (Event Creator) <span class="text-danger">*</span></label>
                                     <input type="text" class="form-control" value="{{ $users->first()->name ?? 'Unknown Admin' }}" disabled >
-                                    <input type="hidden" id="user_id" name="user_id" value="{{ $event->user_id }}" required >
+                                    <input type="hidden" id="user_id" name="user_id" value="{{ $event->user_id }}" >
                                 </div>
 
 

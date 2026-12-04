@@ -85,9 +85,10 @@ class AuthController extends Controller
                     }
                 }
             ],
-            'password' => ['required', 'confirmed', Password::min(8)->max(20)->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'confirmed', Password::min(8)->max(20)->mixedCase()->numbers()->symbols(), 'regex:/^\S*$/'],
             'terms'    => ['accepted'],
         ], [
+            'password.regex' => 'The password must not contain any spaces.',
             'terms.accepted' => 'You must read and accept the Terms & Conditions to register.',
         ]);
 
@@ -503,9 +504,8 @@ class AuthController extends Controller
 
         $isTokenValid = $tokenData && Hash::check($token, $tokenData->token);
         $isExpired = $isTokenValid && Carbon::parse($tokenData->created_at)->addSeconds(PasswordResetHistory::LINK_EXPIRY_SECONDS)->isPast();
-        // $isExpired    = $isTokenValid && Carbon::parse($tokenData->created_at)->addMinutes(2)->isPast();
 
-        // 1. Token expiry & Tamper protection
+        // Token expiry & Tamper protection
         if (!$isTokenValid || $isExpired) {
             if ($isExpired) {
                 PasswordResetHistory::where('token_hash', $tokenHash)
@@ -595,24 +595,26 @@ class AuthController extends Controller
         }
 
         try {
-            $user = User::where('email_hash', $emailHash)->where('user_role', 'user')->first();
+                $user = User::where('email_hash', $emailHash)->where('user_role', 'user')->first();
+
+            if ($user && Hash::check($request->password, $user->password)) {
+                return response()->json(['message' => 'Your new password cannot be the same as your current password.'], 422);
+            }
+            if ($request->boolean('check_only')) {
+                return response()->noContent();
+            }
 
             if ($user) {
-                // Edge Case: Cannot reuse the exact same password
-                if (Hash::check($request->password, $user->password)) {
-                    return response()->json(['message' => 'Your new password cannot be the same as your current password.'], 422);
-                }
-
                 $user->password = Hash::make($request->password);
 
-                // Multi-device session logout logic
-                if ($request->boolean('logout_all_devices')) {
-                    $user->setRememberToken(Str::random(60));
-
-                    if (Schema::hasTable('sessions')) {
-                        DB::table('sessions')->where('user_id', $user->id)->delete();
+                    // Multi-device Session  logout logic
+                    if ($request->boolean('logout_all_devices')) {
+                        $user->setRememberToken(Str::random(60));
+    
+                        if (Schema::hasTable('sessions')) {
+                            DB::table('sessions')->where('user_id', $user->id)->delete();
+                        }
                     }
-                }
 
                 $user->save();
 
@@ -630,7 +632,6 @@ class AuthController extends Controller
                 }
             }
 
-            // [BUG FIX] Yahan pehle $cleanEmail tha, ise $emailHash (blind_hash) kar diya gaya hai
             DB::table('password_reset_tokens')->where('email', $emailHash)->delete();
             Cache::forget($cacheKey);
 
@@ -644,91 +645,6 @@ class AuthController extends Controller
             return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
         }
     }
-
-    // public function postResetPassword(FrontendResetPasswordRequest $request)
-    // {
-    //     $cleanEmail = strtolower(trim($request->email));
-    //     $resetRecord = DB::table('password_reset_tokens')->where('email', blind_hash($cleanEmail))->first();
-    //     // $resetRecord = DB::table('password_reset_tokens')->where('email', $cleanEmail)->first();
-
-    //     if (!$resetRecord || !Hash::check($request->token, $resetRecord->token) || Carbon::parse($resetRecord->created_at)->addMinutes(2)->isPast()) {
-    //         return response()->json([
-    //             'message' => 'Your session has expired. Please request a new link.',
-    //             'redirect' => route('frontend.forgot.password.index') 
-    //         ], 422);
-    //     }
-
-    //     $cacheKey = 'reset-click|' . $cleanEmail;
-        
-    //     if (Cache::has($cacheKey)) {
-    //         $firstClickedAt = Cache::get($cacheKey);
-            
-    //         // Agar page open karke 60 seconds se zyada wait karke submit kiya
-    //         if (now()->timestamp - $firstClickedAt > 60) {
-    //             // DB::table('password_reset_tokens')->where('email', $cleanEmail)->delete();
-    //             DB::table('password_reset_tokens')->where('email', blind_hash($cleanEmail))->delete();
-    //             Cache::forget($cacheKey);
-                
-    //             return response()->json([
-    //                 'message' => 'Your session expired because you took longer than 60 seconds to submit the new password. Please request a new link.',
-    //                 'redirect' => route('frontend.forgot.password.index') 
-    //             ], 422);
-    //         }
-    //     }
-
-    //     try {
-    //         $user = User::where('email_hash', blind_hash($cleanEmail))->where('user_role', 'user')->first();
-            
-    //         if ($user) {
-    //             // Edge Case 5: Cannot reuse the exact same password
-    //             if (Hash::check($request->password, $user->password)) {
-    //                 return response()->json(['message' => 'Your new password cannot be the same as your current password.'], 422);
-    //             }
-                
-    //             $user->password = Hash::make($request->password);
-                
-    //             // ADD: MULTI-DEVICE SESSION LOGOUT LOGIC
-    //             if ($request->boolean('logout_all_devices')) {
-    //                 // Remember me tokens invalidate
-    //                 $user->setRememberToken(Str::random(60));
-
-    //                 // Database session destroy
-    //                 if (Schema::hasTable('sessions')) {
-    //                     DB::table('sessions')->where('user_id', $user->id)->delete();
-    //                 }
-    //             }
-
-    //             $user->save();
-
-    //             // CONFIRMATION EMAIL TO ADMIN
-    //             try {
-    //                 Mail::to($user->email)->send(new PasswordResetSuccessMail($user));
-    //             } catch (\Throwable $e) {
-    //                 SmartLog::throttledError('Frontend Password Reset Confirmation Mail Failed: ' . $e->getMessage(), [], 60);
-    //             }
-
-    //             // RateLimiter::clear('frontend-login-attempts|' . $user->id);
-    //             // Cache::forget('frontend-lock-level|' . $user->id);
-    //             // Cache::forget('frontend-hard-lock|' . $user->id);
-
-    //             // Clear any security locks on successful reset (if progressive lockout is enabled on frontend)
-    //             // \Illuminate\Support\Facades\RateLimiter::clear('frontend-login-attempts|' . $user->id);
-    //         }
-            
-    //         // Single-use token. Delete immediately after success.
-    //         DB::table('password_reset_tokens')->where('email', $cleanEmail)->delete();
-    //         Cache::forget($cacheKey);
-
-    //         return response()->json([
-    //             'message' => 'Password reset successfully! Redirecting...',
-    //             'redirect' => route('login')
-    //         ]);
-
-    //     } catch (\Exception $e) {
-    //         Log::error('Frontend Password Reset Error: ' . $e->getMessage());
-    //         return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
-    //     }
-    // }
 
     // Show Report Form
     public function getReport(Request $request, $userId, $hash)
@@ -809,25 +725,4 @@ class AuthController extends Controller
             'redirect' => $redirectUrl
         ]);
     }
-    
-    
-    // private function getRealIp(Request $request): ?string
-    // {
-    //     $requestIp = $request->ip();
-
-    //     if (in_array($requestIp, ['127.0.0.1', '::1'], true)) {
-    //         // OPTIMIZATION: Local IP ko 1 ghante ke liye cache kara hai taaki har login par 3 sec lag na aaye
-    //         return Cache::remember('local_public_ip', 3600, function () {
-    //             try {
-    //                 $response = Http::timeout(3)->get('https://api.ipify.org');
-    //                 if ($response->successful() && filter_var(trim($response->body()), FILTER_VALIDATE_IP)) {
-    //                     return trim($response->body());
-    //                 }
-    //             } catch (\Throwable $e) {}
-    //             return '127.0.0.1'; // Fallback
-    //         });
-    //     }
-
-    //     return $requestIp;
-    // }
 }

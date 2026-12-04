@@ -1,419 +1,302 @@
-$(document).ready(function () {
+$(function () {
 
-    // 1. GLOBAL AJAX SECURITY SETUP
+    const GENERIC_ERROR = 'An error occurred. Please try again.';
+    const REQUEST_TIMEOUT_MS = 60000;
+    const FLASH_ALERT_MS = 8000;
+    const PASSWORD_MIN = 8;
+    const PASSWORD_MAX = 20;
+
     $.ajaxSetup({
         headers: {
-            'X-CSRF-TOKEN': $('input[name="_token"]').val(),
-            'Accept': 'application/json' // YEH SABSE ZAROORI HAI 302 REDIRECT ROKNE KE LIYE
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+            'Accept': 'application/json'
         },
-        statusCode: {
-            // CSRF Token Mismatch / Session Expired
-            419: function(xhr) {
-                let msgDiv = $('.form-message');
-                if(msgDiv.length) {
-                    msgDiv.html('<div class="alert alert-danger small"><i class="fas fa-sync fa-spin"></i> Security token expired. Refreshing page to securely continue...</div>').slideDown();
-                } else {
-                    alert('Security session expired. The page will reload automatically.');
-                }
-                setTimeout(function() {
-                    window.location.reload(); 
-                }, 2000);
-            },
-            // Unauthenticated (Logout ho gaya background me)
-            401: function(xhr) {
-                window.location.href = '/login';
-            }
-            // 405 ko yahan se completely hata diya gaya hai taaki infinite reload loop na bane
-        }
+        timeout: REQUEST_TIMEOUT_MS
     });
 
-    // Time Formatter
-    function formatTime(totalSeconds) {
-        let h = Math.floor(totalSeconds / 3600);
-        let m = Math.floor((totalSeconds % 3600) / 60);
-        let s = totalSeconds % 60;
-        let parts = [];
-        if (h > 0) parts.push(h + (h === 1 ? ' hour' : ' hours'));
-        if (m > 0) parts.push(m + (m === 1 ? ' minute' : ' minutes'));
-        if (s >= 0) parts.push(s + (s === 1 ? ' second' : ' seconds'));
-        return parts.join(' ');
+    //  Shared Helperss
+    function formState($form) {
+        const $button = $form.find('button[type="submit"]');
+        return {
+            $form: $form,
+            $button: $button,
+            $status: $form.find('.auth-status-msg'),
+            buttonHtml: $button.html()
+        };
     }
 
-    // Toggle Password Visibility
-    $(document).on('click', '.password-toggle', function () {
-        let input = $(this).closest('.input-group').find('input');
-        let icon = $(this).find('i');
-        if (input.attr('type') === 'password') {
-            input.attr('type', 'text');
-            icon.removeClass('fa-eye').addClass('fa-eye-slash');
-        } else {
-            input.attr('type', 'password');
-            icon.removeClass('fa-eye-slash').addClass('fa-eye');
-        }
-    });
+    function setBusy(form, text) {
+        form.$button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> ' + text);
+    }
+    function restoreButton(form) {
+        form.$button.prop('disabled', false).html(form.buttonHtml);
+    }
 
-    // ==========================================
-    // 1. SIGN IN FLOW (Login)
-    // ==========================================
-    if ($('#frontendLoginForm').length > 0) {
-        let loginCountdownInterval = null;
+    // Messages Go in asc Texts
+    function showStatus(form, type, message) {
+      const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', locked: 'fa-ban' };
+       const $alert = $('<div>', { class: 'alert p-2 small fw-bold mb-0 ' + (type === 'success' ? 'alert-success' : 'alert-danger') })
+      .append($('<i>', { class: 'fas ' + icons[type], 'aria-hidden': 'true' }), ' ', document.createTextNode(message));
 
-        $('#frontendLoginForm').on('submit', function (e) {
-            e.preventDefault();
+        form.$status.empty().append($alert).slideDown();
+        return $alert;
+    }
 
-            let form = $(this);
-            let submitBtn = form.find('button[type="submit"]');
-            let messageBox = form.find('.form-message');
-            let formData = form.serialize();
-            let originalBtnText = submitBtn.html();
+    function errorMessage(xhr, textStatus) {
+        const body = xhr.responseJSON || {};
+    
+    
+        if (body.errors) return Object.values(body.errors)[0][0];
+        if (body.message) return body.message;
+         if (textStatus === 'timeout') return 'The server is taking too long to respond. Please try again.';
+        if (xhr.status === 0) return 'Unable to reach the server. Check your internet connection and try again.';
+        if (xhr.status === 429) return 'Too many requests. Please wait a moment and try again.';
 
-            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Authenticating...');
-            messageBox.slideUp().removeClass('text-danger text-success text-warning');
+        return GENERIC_ERROR;
+    }
 
-            if (loginCountdownInterval) clearInterval(loginCountdownInterval);
+    // Time Formatter     
+    function formatDuration(totalSeconds) {
+        const parts = [
+            [Math.floor(totalSeconds / 3600), 'hour'],
+            [Math.floor((totalSeconds % 3600) / 60), 'minute'],
+            [totalSeconds % 60, 'second']
+        ]
+            .filter(([amount]) => amount > 0)
+            .map(([amount, unit]) => amount + ' ' + unit + (amount === 1 ? '' : 's'));
 
-            $.ajax({
-                url: form.attr('action'),
-                type: 'POST',
-                data: formData,
-                dataType: 'json', // STRICT JSON EXPECTATION
-                success: function (response) {
-                    submitBtn.removeClass('btn-primary').addClass('btn-success').html('Success <i class="fas fa-check ms-2"></i>');
-                    messageBox.html('<div class="alert alert-success p-2 small fw-bold mb-0"><i class="fas fa-check-circle"></i> ' + response.message + '</div>').slideDown();
-                    setTimeout(function () {
-                        window.location.href = response.redirect;
-                    }, 1000);
-                },
-                error: function (xhr) {
-                    // CSRF Token Mismatch (419) handled via silent fetch
-                    if (xhr.status === 419) {
-                        submitBtn.prop('disabled', true).html('<i class="fas fa-sync-alt fa-spin"></i> Securing Connection...');
-                        $.get(window.location.href, function(htmlText) {
-                            let parser = new DOMParser();
-                            let doc = parser.parseFromString(htmlText, "text/html");
-                            let newToken = doc.querySelector('meta[name="csrf-token"]');
-                            if (newToken && newToken.getAttribute('content')) {
-                                let tokenValue = newToken.getAttribute('content');
-                                $('meta[name="csrf-token"]').attr('content', tokenValue);
-                                form.find('input[name="_token"]').val(tokenValue);
-                                form.trigger('submit');
-                            } else {
-                                window.location.reload();
-                            }
-                        }).fail(function() {
+        return parts.length ? parts.join(' ') : '0 seconds';
+    }
+
+    //Counts Down
+    function startLockout(form, seconds, message) {
+        const endsAt = Date.now() + seconds * 1000;
+        const $timeLeft = $('<span>');
+
+         form.$button.prop('disabled', true).html('<i class="fas fa-lock" aria-hidden="true"></i> Locked');
+        showStatus(form, 'locked', message + ' Try again in ').append($timeLeft, '.');
+                const updateTimeLeft = function () {
+            const secondsLeft = Math.ceil((endsAt - Date.now()) / 1000);
+
+            if (secondsLeft <= 0) {
+                clearInterval(timer);
+                restoreButton(form);
+                form.$status.slideUp();
+                return;
+            }
+
+            $timeLeft.text(formatDuration(secondsLeft));
+        };
+
+        const timer = setInterval(updateTimeLeft, 1000);
+        updateTimeLeft();
+    }
+
+    // re fresh csrf token to if old one is expired
+    function refreshCsrfToken() {
+        return $.ajax({ url: window.location.href, dataType: 'html', headers: { 'Accept': 'text/html' } })
+            .then(function (html) {
+                const token = $(new DOMParser().parseFromString(html, 'text/html'))
+                    .find('meta[name="csrf-token"]').attr('content');
+
+                if (!token) {
+                    throw new Error('The refreshed page had no CSRF token.');
+                }
+
+                $('meta[name="csrf-token"]').attr('content', token);
+                $('input[name="_token"]').val(token);
+                $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': token } });
+            });
+    }
+
+    function postForm(form, options) {
+        setBusy(form, options.busyText);
+        form.$status.slideUp();
+
+        $.ajax({
+            url: form.$form.attr('action'),
+            type: 'POST',
+            data: form.$form.serialize() + (options.extraData || ''),
+            dataType: 'json'
+        })
+            .done(options.onSuccess)
+            .fail(function (xhr, textStatus) {
+                if (xhr.status === 419 && !options.isRetry) {
+                    setBusy(form, 'Securing Connection...');
+                    refreshCsrfToken()
+                        .then(function () {
+                            postForm(form, $.extend({}, options, { isRetry: true }));
+                        })
+                        .catch(function () {
                             window.location.reload();
                         });
-                        return;
-                    }
-
-                    // Rate Limit (429)
-                    if (xhr.status === 429) {
-                        let secondsLeft = xhr.responseJSON.locked_seconds;
-                        submitBtn.prop('disabled', true).html('<i class="fas fa-lock"></i> Locked');
-                        messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-ban"></i> Too many attempts. Try again in <span id="loginTimerText">' + formatTime(secondsLeft) + '</span>.</div>').slideDown();
-
-                        loginCountdownInterval = setInterval(function () {
-                            secondsLeft--;
-                            $('#loginTimerText').text(formatTime(secondsLeft));
-                            if (secondsLeft <= 0) {
-                                clearInterval(loginCountdownInterval);
-                                submitBtn.prop('disabled', false).html(originalBtnText);
-                                messageBox.slideUp();
-                            }
-                        }, 1000);
-                        return;
-                    }
-
-                    // Normal Errors (422 / 401 / 500)
-                    submitBtn.prop('disabled', false).html(originalBtnText);
-                    let errorMsg = 'An error occurred. Please try again.';
-                    if (xhr.responseJSON) {
-                        if (xhr.responseJSON.message && !xhr.responseJSON.errors) {
-                            errorMsg = xhr.responseJSON.message;
-                        } else if (xhr.responseJSON.errors) {
-                            errorMsg = Object.values(xhr.responseJSON.errors)[0][0]; 
-                        }
-                    }
-                    messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorMsg + '</div>').slideDown();
+                    return;
                 }
+
+                handleFailure(form, xhr, textStatus);
             });
-        });
     }
 
-    // ==========================================
-    // 2. REGISTER FLOW
-    // ==========================================
-    if ($('#frontendRegisterForm').length > 0) {
-        $('#frontendRegisterForm').on('submit', function (e) {
-            e.preventDefault();
+    function handleFailure(form, xhr, textStatus) {
+        const body = xhr.responseJSON || {};
+        const lockedSeconds = Number(body.locked_seconds);
 
-            let form = $(this);
-            let submitBtn = form.find('button[type="submit"]');
-            let messageBox = form.find('.form-message');
-            let formData = form.serialize();
-            let originalBtnText = submitBtn.html();
-
-            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Creating Account...');
-            messageBox.slideUp().removeClass('text-danger text-success text-warning');
-
-            $.ajax({
-                url: form.attr('action'),
-                type: 'POST',
-                data: formData,
-                dataType: 'json', // STRICT JSON EXPECTATION
-                success: function (response) {
-                    submitBtn.removeClass('btn-primary').addClass('btn-success').html('Registered <i class="fas fa-check ms-2"></i>');
-                    messageBox.html('<div class="alert alert-success p-2 small fw-bold mb-0"><i class="fas fa-check-circle"></i> ' + response.message + '</div>').slideDown();
-                    setTimeout(function () {
-                        window.location.href = response.redirect;
-                    }, 1500);
-                },
-                error: function (xhr) {
-                    submitBtn.prop('disabled', false).html(originalBtnText);
-                    let errorMsg = 'An error occurred. Please try again.';
-                    
-                    // 419 error globally handle hoga, yahan sirf 422 aur 500 parse honge
-                    if (xhr.responseJSON) {
-                        if (xhr.responseJSON.message && !xhr.responseJSON.errors) {
-                            errorMsg = xhr.responseJSON.message;
-                        } else if (xhr.responseJSON.errors) {
-                            errorMsg = Object.values(xhr.responseJSON.errors)[0][0]; 
-                        }
-                    }
-                    messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorMsg + '</div>').slideDown();
-                }
-            });
-        });
-    }
-
-    // ==========================================
-    // 2.1 TERMS & CONDITIONS POPUP LOGIC
-    // ==========================================
-    // Modal open karne ke liye jab user hyperlink par click kare
-    $(document).on('click', '#viewTermsLink', function (e) {
-        e.preventDefault();
-        let termsModalEl = document.getElementById('termsModal');
-        if (termsModalEl) {
-            let termsModal = new bootstrap.Modal(termsModalEl);
-            termsModal.show();
+        if (textStatus === 'parsererror') { 
+             window.location.reload();
+            return;
         }
+        if (xhr.status === 419) {
+                 showStatus(form, 'error', 'Your session has expired. Reloading the page...');
+                setTimeout(function () { window.location.reload(); }, 2000);
+                return;
+        }
+        if (xhr.status === 429 && lockedSeconds > 0) {
+                startLockout(form, lockedSeconds, body.message || 'Too many attempts.');
+                return;
+        }
+
+        showStatus(form, 'error', errorMessage(xhr, textStatus));
+
+        // e.g. an expired reset link: the server says where to go next.
+        if (body.redirect) {
+            form.$button.html(form.buttonHtml);
+             setTimeout(function () { window.location.href = body.redirect; }, 3000);
+            return;
+        }
+
+        restoreButton(form);
+    }
+
+    function redirectAfterSuccess(form, doneText, delay) {
+        return function (response) {
+            form.$button.html(doneText + ' <i class="fas fa-check ms-2" aria-hidden="true"></i>');
+            showStatus(form, 'success', response.message);
+
+            setTimeout(function () {
+                window.location.href = response.redirect;
+            }, delay);
+        };
+    }
+
+   //Password rules
+    function newPasswordError(password, confirmation) {
+        if (!password.trim() || !confirmation.trim()) {
+           return 'Please fill in all required fields.';
+        }
+
+        if (password !== confirmation) {
+              return 'The password confirmation does not match.';
+        }
+
+        const length = Array.from(password).length;
+        const missing = [];
+
+        if (length < PASSWORD_MIN) missing.push('at least ' + PASSWORD_MIN + ' characters');
+        if (length > PASSWORD_MAX) missing.push('no more than ' + PASSWORD_MAX + ' characters');
+         if (!/\p{Lu}/u.test(password))  missing.push('1 uppercase letter');
+        if (!/\p{Ll}/u.test(password)) missing.push('1 lowercase letter');
+        if (!/\p{N}/u.test(password)) missing.push('1 number');
+        if (!/[\p{S}\p{P}]/u.test(password)) missing.push('1 special character');
+        if (/\s/.test(password)) missing.push('no spaces');
+
+        return missing.length ? 'Password must have: ' + missing.join(', ') + '.' : null;
+    }
+
+    function checkNewPassword(form) {
+        const error = newPasswordError(
+            form.$form.find('#password').val(),
+            form.$form.find('#password_confirmation').val()
+        );
+
+        if (error) {
+            showStatus(form, 'error', error);
+        }
+
+        return !error;
+    }
+
+    //page-wide behaviour
+
+    // hide  or remove messagess 
+    $('.auth-card > .alert-dismissible').each(function () {
+         const alertEl = this;
+            setTimeout(function () {
+                if (alertEl.isConnected) {
+                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
+                }
+            }, FLASH_ALERT_MS);
     });
 
-    // Modal ke andar "I Understand & Agree" button dabane par checkbox auto-check ho jaye
+    $(document).on('click', '.password-toggle', function () {
+         const $input = $(this).closest('.password-box').find('input');
+        const show = $input.attr('type') === 'password';
+         $input.attr('type', show ? 'text' : 'password');       
+        $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
+    });
+
     $(document).on('click', '#modalAcceptTermsBtn', function () {
         $('#terms').prop('checked', true);
     });
 
+    // Forms
+    const login = formState($('#loginForm'));
+    login.$form.on('submit', function (e) {
+         e.preventDefault();
+        postForm(login, { busyText: 'Authenticating...', onSuccess: redirectAfterSuccess(login, 'Success', 1000) });
+    });
 
-    // ==========================================
-    // 3. FORGOT PASSWORD FLOW
-    // ==========================================
-    if ($('#frontendForgotForm').length > 0) {
-        let forgotCountdownInterval = null;
+    const register = formState($('#registerForm'));
+    register.$form.on('submit', function (e) {
+         e.preventDefault();
+        if (!checkNewPassword(register)) return;
+         postForm(register, { busyText: 'Creating Account...', onSuccess: redirectAfterSuccess(register, 'Registered', 1500) });
+    });
 
-        $('#frontendForgotForm').on('submit', function (e) {
-            e.preventDefault();
-
-            let form = $(this);
-            let submitBtn = form.find('button[type="submit"]');
-            let messageBox = form.find('.form-message');
-            let formData = form.serialize();
-            let originalBtnText = submitBtn.html();
-
-            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Sending Link...');
-            messageBox.slideUp().removeClass('text-danger text-success text-warning');
-
-            if (forgotCountdownInterval) clearInterval(forgotCountdownInterval);
-
-            $.ajax({
-                url: form.attr('action'),
-                type: 'POST',
-                data: formData,
-                success: function (response) {
-                    submitBtn.removeClass('btn-primary').addClass('btn-success').html('Link Sent <i class="fas fa-check ms-2"></i>');
-                    messageBox.html('<div class="alert alert-success p-2 small fw-bold mb-0"><i class="fas fa-check-circle"></i> ' + response.message + '</div>').slideDown();
-                    
-                    setTimeout(function () {
-                        window.location.href = response.redirect;
-                    }, 2000);
-                },
-                error: function (xhr) {
-                    // Rate Limit (429)
-                    if (xhr.status === 429) {
-                        let secondsLeft = xhr.responseJSON.locked_seconds;
-                        submitBtn.prop('disabled', true).html('<i class="fas fa-lock"></i> Locked');
-                        messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-ban"></i> Too many requests. Try again in <span id="forgotTimerText">' + formatTime(secondsLeft) + '</span>.</div>').slideDown();
-
-                        forgotCountdownInterval = setInterval(function () {
-                            secondsLeft--;
-                            $('#forgotTimerText').text(formatTime(secondsLeft));
-                            if (secondsLeft <= 0) {
-                                clearInterval(forgotCountdownInterval);
-                                submitBtn.prop('disabled', false).html(originalBtnText);
-                                messageBox.slideUp();
-                            }
-                        }, 1000);
-                        return;
-                    }
-
-                    // Normal Errors
-                    submitBtn.prop('disabled', false).html(originalBtnText);
-                    let errorMsg = 'An error occurred. Please try again.';
-                    if (xhr.responseJSON) {
-                        if (xhr.responseJSON.message && !xhr.responseJSON.errors) {
-                            errorMsg = xhr.responseJSON.message;
-                        } else if (xhr.responseJSON.errors) {
-                            errorMsg = Object.values(xhr.responseJSON.errors)[0][0]; 
-                        }
-                    }
-                    messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorMsg + '</div>').slideDown();
-                }
-            });
-        });
+    const forgotPassword = formState($('#forgotPasswordForm'));
+    forgotPassword.$form.on('submit', function (e) {
+        e.preventDefault();
+        postForm(forgotPassword, { busyText: 'Sending Link...', onSuccess: redirectAfterSuccess(forgotPassword, 'Link Sent', 2000) });
+    });
+    // confirmimg logout from all devices
+     const resetPassword = formState($('#resetPasswordForm'));
+        function askAboutOtherDevices(callback) {
+        confirmGlobalDecision({
+            title: 'Terminate all active sessions?',
+            text: 'Do you want to log out of all devices where your account is currently signed in?',
+            icon: 'question',
+            confirmText: '<i class="fas fa-sign-out-alt me-1"></i> Yes, sign out everywhere',
+            denyText: '<i class="fas fa-key me-1"></i> No, update only',
+            cancelText: 'Cancel',
+            confirmColor: '#d33',
+            denyColor: '#3085d6'
+        },
+        function () { callback(true); },
+        function () { callback(false); });
     }
 
-    // ==========================================
-    // 4. RESET PASSWORD FLOW
-    // ==========================================
-    if ($('#frontendResetForm').length > 0) {
-        $('#frontendResetForm').off('submit').on('submit', function (e) {
-            e.preventDefault();
-
-            let form = $(this);
-            let password = form.find('#password').val().trim();
-            let passwordConfirm = form.find('#password_confirmation').val().trim();
-            let submitBtn = form.find('button[type="submit"]');
-            let messageBox = form.find('.form-message');
-            let originalBtnText = submitBtn.html();
-
-            // 1. Client-side field validations
-            if (!password || !passwordConfirm) {
-                messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> Please fill in all required fields.</div>').slideDown();
-                return false;
-            }
-
-            if (password !== passwordConfirm) {
-                messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> The password confirmation does not match.</div>').slideDown();
-                return false;
-            }
-
-            let passwordErrors = [];
-            
-            if (password.length < 8) passwordErrors.push("at least 8 characters");
-            if (!/[A-Z]/.test(password)) passwordErrors.push("1 uppercase letter");
-            if (!/[a-z]/.test(password)) passwordErrors.push("1 lowercase letter");
-            if (!/[0-9]/.test(password)) passwordErrors.push("1 number");
-            if (!/[^a-zA-Z0-9\s]/.test(password)) passwordErrors.push("1 special character");
-            if (/\s/.test(password)) passwordErrors.push("no spaces"); // Space check
-
-            // Agar array me koi bhi error hai, toh popup rokein aur error dikhayein
-            if (passwordErrors.length > 0) {
-                let errorString = "Password must have: " + passwordErrors.join(", ") + ".";
-                messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorString + '</div>').slideDown();
-                return false; // Yahin ruk jayega, popup open nahi hoga
-            }
-
-            // 2. Global Dynamic Popup Trigger
-            confirmGlobalDecision({
-                title: 'Terminate all active sessions?',
-                text: 'Do you want to log out of all devices where your account is currently signed in?',
-                icon: 'question',
-                confirmText: '<i class="fas fa-sign-out-alt me-1"></i> Yes, sign out everywhere',
-                denyText: '<i class="fas fa-key me-1"></i> No, update only',
-                cancelText: 'Cancel',
-                confirmColor: '#d33',
-                denyColor: '#3085d6'
-            },
-            // On Yes (Sign out everywhere)
-            function () {
-                executeResetSubmit('1');
-            },
-            // On No (Update password only)
-            function () {
-                executeResetSubmit('0');
-            },
-            // On Cancel
-            function () {
-                // Abort action
-            });
-
-            // 3. Execution Helper
-            function executeResetSubmit(logoutAllValue) {
-                form.find('#logout_all_devices').val(logoutAllValue);
-
-                submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Updating...');
-                messageBox.slideUp().removeClass('text-danger text-success text-warning');
-
-                $.ajax({
-                    url: form.attr('action'),
-                    type: 'POST',
-                    data: form.serialize(),
-                    success: function (response) {
-                        submitBtn.removeClass('btn-primary').addClass('btn-success').html('Updated <i class="fas fa-check ms-2"></i>');
-                        messageBox.html('<div class="alert alert-success p-2 small fw-bold mb-0"><i class="fas fa-check-circle"></i> ' + response.message + '</div>').slideDown();
-
-                        setTimeout(function () {
-                            window.location.href = response.redirect;
-                        }, 1500);
-                    },
-                    error: function (xhr) {
-                        submitBtn.prop('disabled', false).html(originalBtnText);
-                        let errorMsg = 'An error occurred. Please try again.';
-                        if (xhr.responseJSON) {
-                            if (xhr.responseJSON.errors) {
-                                errorMsg = Object.values(xhr.responseJSON.errors)[0][0];
-                            } else if (xhr.responseJSON.message) {
-                                errorMsg = xhr.responseJSON.message;
-                            }
-                        }
-                        messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorMsg + '</div>').slideDown();
-                    }
-                });
-            }
-        });
+    function submitReset(signOutEverywhere) {
+        resetPassword.$form.find('#logout_all_devices').val(signOutEverywhere ? '1' : '0');
+        postForm(resetPassword, { busyText: 'Updating...', onSuccess: redirectAfterSuccess(resetPassword, 'Updated', 1500) });
     }
 
-    // ==========================================
-    // 5. REPORT UNAUTHORIZED ACTIVITY FLOW
-    // ==========================================
-    if ($('#frontendReportForm').length > 0) {
-        $('#frontendReportForm').off('submit.accountReport').on('submit.accountReport', function (e) {
-            e.preventDefault();
+    resetPassword.$form.on('submit', function (e) {
+        e.preventDefault();
+        if (!checkNewPassword(resetPassword)) return;
 
-            let form = $(this);
-            let submitBtn = form.find('button[type="submit"]');
-            let messageBox = form.find('.form-message');
-            let originalBtnText = submitBtn.html();
-
-            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Submitting...');
-            messageBox.slideUp().removeClass('text-danger text-success text-warning');
-
-            $.ajax({
-                url: form.attr('action'),
-                type: 'POST',
-                data: form.serialize(),
-                success: function (response) {
-                    submitBtn.removeClass('btn-primary').addClass('btn-success').html('Reported <i class="fas fa-check ms-2"></i>');
-                    messageBox.html('<div class="alert alert-success p-2 small fw-bold mb-0"><i class="fas fa-check-circle"></i> ' + response.message + '</div>').slideDown();
-
-                    setTimeout(function () {
-                        window.location.href = response.redirect;
-                    }, 3000);
-                },
-                error: function (xhr) {
-                    submitBtn.prop('disabled', false).html(originalBtnText);
-                    let errorMsg = 'An error occurred. Please try again.';
-                    if (xhr.responseJSON) {
-                        if (xhr.responseJSON.errors) {
-                            errorMsg = Object.values(xhr.responseJSON.errors)[0][0];
-                        } else if (xhr.responseJSON.message) {
-                            errorMsg = xhr.responseJSON.message;
-                        }
-                    }
-                    messageBox.html('<div class="alert alert-danger p-2 small fw-bold mb-0"><i class="fas fa-exclamation-circle"></i> ' + errorMsg + '</div>').slideDown();
-                }
-            });
+        //Let the server rule  out an expired link or a Reused passwordd
+        postForm(resetPassword, {
+            busyText: 'Checking...',
+             extraData: '&check_only=1',
+            onSuccess: function () {
+                 restoreButton(resetPassword);
+                 askAboutOtherDevices(submitReset);
+            }
         });
-    }
+    });
+
+    const accountReport = formState($('#accountReportForm'));
+    accountReport.$form.on('submit', function (e) { e.preventDefault();
+        postForm(accountReport, { busyText: 'Submitting...', onSuccess: redirectAfterSuccess(accountReport, 'Reported', 3000) });
+     });
 
 });

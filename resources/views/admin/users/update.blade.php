@@ -50,7 +50,7 @@
 
 </div>
 
-<form id="updateUserForm" action="{{ route('admin.users.update', $user->id) }}" method="POST" enctype="multipart/form-data">
+<form id="updateUserForm" action="{{ route('admin.users.update', $user->id) }}" method="POST" enctype="multipart/form-data" novalidate>
 
     @csrf
 
