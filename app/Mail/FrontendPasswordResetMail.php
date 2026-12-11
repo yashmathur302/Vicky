@@ -2,26 +2,24 @@
 
 namespace App\Mail;
 
-use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
+use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Mail\Mailables\Content;
 
 class FrontendPasswordResetMail extends Mailable
 {
-    use Queueable, SerializesModels;
+     use Queueable, SerializesModels;
 
     public $name;
     public $email;
     public $resetUrl;
     public $reportUrl;
 
-    /**
-     * Mailable sirf ready-made variables receive karega.
-     */
     public function __construct(string $name, string $email, string $resetUrl, ?string $reportUrl = null)
     {
+        
         $this->name      = $name;
         $this->email     = $email;
         $this->resetUrl  = $resetUrl;
@@ -31,14 +29,18 @@ class FrontendPasswordResetMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Password Reset Request - ' . config('app.name'),
+              subject: 'Password Reset Request - ' . config('app.name', 'TeachYou'),
         );
     }
 
+
     public function content(): Content
     {
-        return new Content(
-            markdown: 'emails.frontend_reset_password',
-        );
+            return new Content(
+                  markdown: 'emails.frontend_reset_password',
+            );
     }
+
+
 }
+
