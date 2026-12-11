@@ -12,6 +12,11 @@ class PasswordResetHistory extends Model
     // 120 = 2 minute
     public const LINK_EXPIRY_SECONDS = 120;
 
+    public const STATUS_PENDING    = 'pending';
+    public const STATUS_SUPERSEDED = 'superseded';
+    public const STATUS_EXPIRED    = 'expired';
+    public const STATUS_COMPLETED  = 'completed';
+
     protected $table = 'password_reset_histories';
 
     protected $fillable = [
@@ -45,9 +50,9 @@ class PasswordResetHistory extends Model
             $cutoff = now()->subSeconds(self::LINK_EXPIRY_SECONDS);
 
             // 1. Overdue pending records ko 'expired' mark karo
-            self::where('status', 'pending')
+            self::where('status', self::STATUS_PENDING)
                 ->where('created_at', '<=', $cutoff)
-                ->update(['status' => 'expired']);
+                ->update(['status' => self::STATUS_EXPIRED]);
 
             // 2. Unke dead tokens ko password_reset_tokens se hatao
             DB::table('password_reset_tokens')

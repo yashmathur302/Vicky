@@ -19,15 +19,150 @@
         var meta = document.querySelector('meta[name="csrf-token"]');
         return meta ? meta.content : '';
     }
+    
+    
+    var POST_MAX_CHARS = 3000;
 
-    /* ======================================================================
-       HELPER: Apply "See More" to long text posts
-       ====================================================================== */
+    function getUnicodeCharCount(str) {
+        if (!str) { return 0; }
+        return Array.from(str.replace(/\r\n?/g, '\n')).length;
+    }
+
+    function autoResizeTextarea(el, maxHeight) {
+            if (!el) { return; }
+            var limit = maxHeight || 320;
+            var winX = window.scrollX;
+            var winY = window.scrollY;
+            var boxScrollTop = el.scrollTop;
+            var modalBody = el.closest('.modal-body');
+            var modalScrollTop = modalBody ? modalBody.scrollTop : 0;
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, limit) + 'px';
+            el.style.overflowY = el.scrollHeight > limit ? 'auto' : 'hidden';
+            el.scrollTop = boxScrollTop;
+            if (modalBody) {
+                modalBody.scrollTop = modalScrollTop;
+            }
+            if (window.scrollY !== winY || window.scrollX !== winX) {
+                window.scrollTo(winX, winY);
+            }
+    }
+
+    //  GLOBAL CHARACTER COUNTER & LIMIT VALIDATOR
+    window.initCharCounter = function (field, options) {
+        if (!field) { return null; }
+        if (field._charCounterApi) {
+            field._charCounterApi.update();
+            return field._charCounterApi;
+        }
+
+        var opts = options || {};
+        var max = parseInt(opts.max || field.getAttribute('data-char-limit'), 10) || POST_MAX_CHARS;
+        var manageError = opts.manageError !== false;
+        var counterEl = opts.counterEl || null;
+        var errorEl = opts.errorEl || null;
+        var submitBtn = opts.submitBtn || null;
+
+        if (field.hasAttribute('maxlength')) {
+            field.removeAttribute('maxlength');
+        }
+
+        if (!counterEl) {
+            var metaRow = document.createElement('div');
+            metaRow.className = 'd-flex align-items-center justify-content-between mt-1 gap-2 tc-char-meta';
+
+            if (manageError && !errorEl) {
+                errorEl = document.createElement('small');
+                errorEl.className = 'text-danger tc-char-error';
+                errorEl.hidden = true;
+                metaRow.appendChild(errorEl);
+            }
+
+            counterEl = document.createElement('small');
+            counterEl.className = 'tc-char-counter text-muted ms-auto';
+            metaRow.appendChild(counterEl);
+
+            var anchor = field.closest('.position-relative, .input-group') || field;
+            anchor.insertAdjacentElement('afterend', metaRow);
+        }
+
+        var currentState = { count: 0, max: max, excess: 0, overLimit: false, message: '' };
+
+        function computeState() {
+            var count = getUnicodeCharCount(field.value);
+            var excess = Math.max(0, count - max);
+            var overLimit = count > max;
+            var msg = overLimit
+                ? 'Maximum ' + max + ' characters allowed. Please remove ' + excess + ' character' + (excess === 1 ? '' : 's') + '.'
+                : '';
+
+            currentState = {
+                count: count,
+                max: max,
+                excess: excess,
+                overLimit: overLimit,
+                message: msg
+            };
+            return currentState;
+        }
+
+        function update() {
+            var st = computeState();
+
+            if (counterEl) {
+                counterEl.textContent = st.count + ' / ' + st.max;
+                counterEl.classList.toggle('text-danger', st.overLimit);
+                counterEl.classList.toggle('fw-semibold', st.overLimit);
+                counterEl.classList.toggle('text-muted', !st.overLimit);
+            }
+            field.classList.toggle('is-invalid', st.overLimit);
+            if (manageError && errorEl) {
+                errorEl.textContent = st.message;
+                errorEl.hidden = !st.overLimit;
+            }
+            if (submitBtn) { submitBtn.disabled = st.overLimit; }
+            if (typeof opts.onChange === 'function') { opts.onChange(st, api); }
+            return st;
+        }
+
+        var api = {
+            update: update,
+            getState: function () { return currentState; },
+            isOverLimit: function () { return currentState.overLimit; },
+            getOverLimitMessage: function () { return currentState.message; }
+        };
+
+        field.addEventListener('input', update);
+
+        if (manageError && field.form && opts.bindFormSubmit !== false) {
+            field.form.addEventListener('submit', function (e) {
+                if (update().overLimit) {
+                    e.preventDefault();
+                    field.focus();
+                }
+            });
+        }
+
+        field._charCounterApi = api;
+        update();
+        return api;
+    };
+
+    function initAutoCharCounters() {
+        document.querySelectorAll('[data-char-limit]').forEach(function (el) {
+            var form = el.form;
+            var btn = form ? form.querySelector('button[type="submit"], input[type="submit"]') : null;
+            window.initCharCounter(el, { submitBtn: btn });
+        });
+    }
+    
+    
+
+    // Apply "See More" to long text posts
     window.applySeeMoreToPosts = function(container) {
         var elements = container ? container.querySelectorAll('.tc-post__text:not([data-checked])') : document.querySelectorAll('.tc-post__text:not([data-checked])');
         elements.forEach(function(text) {
             text.dataset.checked = '1';
-            // Agar text element ki asli height uski fixed container height se badi hai
             if (text.scrollHeight > text.clientHeight + 1) {
                 var moreBtn = text.parentNode.querySelector('.tc-post__more');
                 if (moreBtn) { 
@@ -125,13 +260,6 @@
             try { localStorage.setItem(STORAGE_KEY, next); } catch (e) { /* storage blocked */ }
             sync();
         });
-
-        // toggle.addEventListener('click', function () {
-        //     var next = current() === 'dark' ? 'light' : 'dark';
-        //     root.setAttribute('data-bs-theme', next);
-        //     try { localStorage.setItem(STORAGE_KEY, next); } catch (e) { /* storage blocked */ }
-        //     sync();
-        // });
 
         sync();
     }
@@ -303,17 +431,35 @@
                 : Math.max(1, Math.round(bytes / 1024)) + ' KB';
         }
 
+        var externalErrors = [];
+        var postCharCtrl = null;
+
+        function renderPostErrors(charState) {
+            var st = charState || (postCharCtrl ? postCharCtrl.getState() : { overLimit: false, message: '' });
+            var combined = [];
+            if (st.overLimit && st.message) {
+                combined.push(st.message);
+            }
+            if (externalErrors.length) {
+                combined = combined.concat(externalErrors);
+            }
+            errorBox.textContent = combined.join(' ');
+            errorBox.hidden = combined.length === 0;
+        }
+
         function showError(messages) {
-            errorBox.textContent = messages.join(' ');
-            errorBox.hidden = messages.length === 0;
+            externalErrors = messages || [];
+            renderPostErrors();
         }
 
         function isDirty() {
             return !!(content.value.trim() || items.length || feelingInput.value || locationIn.value.trim());
         }
-        
-        function refresh() {
-            submitBtn.disabled = !(content.value.trim() || items.length);
+
+        function refresh(charState) {
+            var st = charState || (postCharCtrl ? postCharCtrl.getState() : { overLimit: false, message: '' });
+            submitBtn.disabled = st.overLimit || !(content.value.trim() || items.length);
+            renderPostErrors(st);
 
             // Smart Lock: Prevent mixing media categories in UI
             var activeKind = items.length ? items[0].kind : null;
@@ -456,41 +602,6 @@
             fileInput.click();
         }
 
-        // function addFiles(list) {
-        //     var errors = [];
-        //     list.forEach(function (file) {
-        //         if (items.length >= MAX_FILES) {
-        //             errors.push('You can attach up to ' + MAX_FILES + ' files.');
-        //             return;
-        //         }
-        //         var kind = kindOf(file);
-        //         if (!kind) {
-        //             errors.push('"' + file.name + '" is not a supported file type.');
-        //             return;
-        //         }
-        //         if (file.size > MAX_MB[kind] * 1024 * 1024) {
-        //             errors.push('"' + file.name + '" is too large (max ' + MAX_MB[kind] + ' MB).');
-        //             return;
-        //         }
-        //         items.push({
-        //             file: file,
-        //             kind: kind,
-        //             ext: extOf(file.name),
-        //             url: kind === 'doc' ? null : URL.createObjectURL(file)
-        //         });
-        //     });
-
-        //     syncInput();
-        //     renderThumbs();
-        //     showError(errors.filter(function (e, i, all) { return all.indexOf(e) === i; }));
-        //     refresh();
-        // }
-
-        // function openPicker(accept) {
-        //     fileInput.accept = accept;
-        //     fileInput.click();
-        // }
-
         pickMediaBtn.addEventListener('click', function () { openPicker(ACCEPT_MEDIA); });
         pickDocBtn.addEventListener('click', function () { openPicker(ACCEPT_DOCS); });
         fileInput.addEventListener('change', function () {
@@ -621,12 +732,18 @@
             locationRow.hidden = !locationRow.hidden;
             if (!locationRow.hidden) { locationIn.focus(); }
         });
-
-        // ----- textarea auto-grow -----
-        content.addEventListener('input', function () {
-            content.style.height = 'auto';
-            content.style.height = Math.min(content.scrollHeight, 320) + 'px';
-            refresh();
+        
+        
+        // ----- character counter + textarea auto-grow -----
+        postCharCtrl = window.initCharCounter(content, {
+                max: POST_MAX_CHARS,
+                counterEl: document.getElementById('postCharCount'),
+                manageError: false,
+                bindFormSubmit: false,
+                onChange: function (st) {
+                    autoResizeTextarea(content, 220);
+                    refresh(st);
+                }
         });
 
         // ----- discard confirm (modal band karne se pehle) -----
@@ -659,13 +776,14 @@
             closeLightbox();
             items.forEach(function (it) { if (it.url) { URL.revokeObjectURL(it.url); } });
             items = [];
-            form.reset(); // text, privacy, location input, file input
+            form.reset();
             thumbs.textContent = '';
             setFeeling('', '');
             locationRow.hidden = true;
             content.style.height = '';
             discarding = false;
             showError([]);
+            if (postCharCtrl) { postCharCtrl.update(); }
             refresh();
         }
 
@@ -674,12 +792,19 @@
         // ----- AJAX Submit for Create Post -----
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            
-            // Check if form is empty
+
+            if (postCharCtrl && postCharCtrl.isOverLimit()) {
+                renderPostErrors();
+                content.focus();
+                return;
+            }
+
             if (!isDirty()) {
                 showError(['Please add some text or photos to your post.']);
                 return;
             }
+
+            showError([]);
 
             var formData = new FormData(form);
             formData.delete('media[]'); 
@@ -1282,56 +1407,72 @@
             textDiv.style.display = 'none';
             var wrapper = document.createElement('div');
             wrapper.className = 'tc-inline-edit-wrapper mt-2';
-
+            
             wrapper.innerHTML =
                 '<div class="position-relative">' +
-                    '<textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; overflow: hidden; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
-                    '<button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 5px; right: 5px; background: transparent; border: none; z-index: 5;">' +
+                    '<textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; max-height: 320px; overflow-y: hidden; padding-right: 42px; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
+                    '<button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 6px; right: 14px; background: transparent; border: none; z-index: 5;">' +
                         '<i class="far fa-smile text-secondary fs-5"></i>' +
                     '</button>' +
                     '<div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
                 '</div>' +
-                '<div class="d-flex align-items-center justify-content-between mt-2 gap-2">' +
-                    '<small class="text-danger tc-edit-error" hidden>Post text cannot be empty.</small>' +
-                    '<div class="ms-auto">' +
-                        '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
-                        '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
-                    '</div>' +
+                '<div class="d-flex align-items-center justify-content-between mt-1 gap-2">' +
+                    '<small class="text-danger tc-edit-error" hidden></small>' +
+                    '<small class="tc-char-counter tc-edit-char-count text-muted ms-auto">0 / ' + POST_MAX_CHARS + '</small>' +
+                '</div>' +
+                '<div class="d-flex justify-content-end mt-2">' +
+                    '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
+                    '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
                 '</div>';
 
             bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
 
-            // var textarea = wrapper.querySelector('.tc-edit-textarea');
-            // textarea.value = rawText;
-            // textarea.focus();
-            // textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
-
-            // textarea.addEventListener('input', function () {
-            //     this.style.height = 'auto';
-            //     this.style.height = (this.scrollHeight) + 'px';
-            // });
-            // textarea.dispatchEvent(new Event('input'));
-            
             var textarea = wrapper.querySelector('.tc-edit-textarea');
             var saveBtn  = wrapper.querySelector('.tc-save-btn');
             var errHint  = wrapper.querySelector('.tc-edit-error');
+            var countEl  = wrapper.querySelector('.tc-edit-char-count');
+            var serverError = '';
+            var editCharCtrl = null;
 
-            function syncSaveState() {
+            function syncSaveState(charState) {
+                var st = charState || (editCharCtrl ? editCharCtrl.getState() : { overLimit: false, message: '' });
                 var isEmptyTextOnly = !hasMedia && textarea.value.trim() === '';
-                saveBtn.disabled = isEmptyTextOnly;
-                if (errHint) errHint.hidden = !isEmptyTextOnly;
+
+                saveBtn.disabled = isEmptyTextOnly || st.overLimit;
+
+                if (errHint) {
+                    if (st.overLimit) {
+                        errHint.textContent = st.message;
+                        errHint.hidden = false;
+                    } else if (isEmptyTextOnly) {
+                        errHint.textContent = 'Post text cannot be empty.';
+                        errHint.hidden = false;
+                    } else if (serverError) {
+                        errHint.textContent = serverError;
+                        errHint.hidden = false;
+                    } else {
+                        errHint.textContent = '';
+                        errHint.hidden = true;
+                    }
+                }
             }
 
             textarea.value = rawText;
+
+            editCharCtrl = window.initCharCounter(textarea, {
+                max: POST_MAX_CHARS,
+                counterEl: countEl,
+                manageError: false,
+                bindFormSubmit: false,
+                onChange: function (st) {
+                    serverError = '';
+                    autoResizeTextarea(textarea, 320);
+                    syncSaveState(st);
+                }
+            });
+
             textarea.focus();
             textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
-
-            textarea.addEventListener('input', function () {
-                this.style.height = 'auto';
-                this.style.height = (this.scrollHeight) + 'px';
-                syncSaveState();
-            });
-            textarea.dispatchEvent(new Event('input'));
 
             var emojiBtn = wrapper.querySelector('.tc-emoji-btn');
             var emojiPicker = wrapper.querySelector('.tc-emoji-picker-container');
@@ -1359,16 +1500,6 @@
                                 textarea.focus();
                                 textarea.dispatchEvent(new Event('input'));
                             }
-                            // onEmojiSelect: function (emoji) {
-                            //     var char = emoji.native;
-                            //     var start = textarea.selectionStart;
-                            //     var end = textarea.selectionEnd;
-                            //     var val = textarea.value;
-                            //     textarea.value = val.substring(0, start) + char + val.substring(end);
-                            //     textarea.selectionStart = textarea.selectionEnd = start + char.length;
-                            //     textarea.focus();
-                            //     textarea.dispatchEvent(new Event('input'));
-                            // }
                         });
                         emojiPicker.appendChild(picker);
                         isPickerLoaded = true;
@@ -1408,17 +1539,17 @@
             });
 
             // Save (AJAX)
-            // Save (AJAX)
             saveBtn.addEventListener('click', function () {
                 var newText = textarea.value.trim();
 
-                // Extra safety guard for text-only posts
-                if (!hasMedia && newText === '') {
+                if ((editCharCtrl && editCharCtrl.isOverLimit()) || (!hasMedia && newText === '')) {
                     syncSaveState();
                     textarea.focus();
                     return;
                 }
 
+                serverError = '';
+                syncSaveState();
                 saveBtn.disabled = true;
                 saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
@@ -1466,310 +1597,19 @@
                     } else {
                         saveBtn.disabled = false;
                         saveBtn.innerHTML = 'Save';
-                        window.showToastMessage('error', res.body.message || 'Failed to update post.');
+                        serverError = res.body.message || 'Failed to update post.';
+                        syncSaveState();
                     }
                 })
                 .catch(function () {
                     saveBtn.disabled = false;
                     saveBtn.innerHTML = 'Save';
-                    window.showToastMessage('error', 'Network error. Try again later.');
+                    serverError = 'Network error. Try again later.';
+                    syncSaveState();
                 });
             });
         });
     }
-
-    /* ======================================================================
-       EDIT POST (Seamless Inline Editor + Native Emojis + Header Privacy)
-       ====================================================================== */
-    // function initInlineEdit() {
-    //     // Global Click Cleanup
-    //     document.addEventListener('click', function(e) {
-    //         // Close emoji picker if clicking outside
-    //         var activePicker = document.querySelector('.tc-emoji-picker-container');
-    //         if (activePicker && activePicker.style.display === 'block') {
-    //             if (!activePicker.contains(e.target) && !e.target.closest('.tc-emoji-btn')) {
-    //                 activePicker.style.display = 'none';
-    //             }
-    //         }
-
-    //         // Auto-cancel editor if clicked completely outside
-    //         var activeEditor = document.querySelector('.tc-inline-edit-wrapper');
-    //         if (activeEditor) {
-    //             var isInsideEditor = activeEditor.contains(e.target);
-    //             var isHeaderPrivacyClick = e.target.closest('.tc-inline-privacy-dropdown');
-    //             var isInsidePicker = e.target.closest('.tc-emoji-picker-container') || e.target.closest('.tc-emoji-btn');
-    //             var isDropdownAction = e.target.closest('.dropdown-menu') || e.target.closest('[data-bs-toggle="dropdown"]');
-    //             var isSwalAlert = e.target.closest('.swal2-container'); // Don't cancel if swal alert is open
-                
-    //             if (!isInsideEditor && !isHeaderPrivacyClick && !isInsidePicker && !isDropdownAction && !isSwalAlert) {
-    //                 var cancelBtn = activeEditor.querySelector('.tc-cancel-btn');
-    //                 if (cancelBtn) cancelBtn.click(); 
-    //             }
-    //         }
-    //     });
-
-    //     // Initialize Editor on Edit Click
-    //     document.body.addEventListener('click', function (e) {
-    //         var editBtn = e.target.closest('[data-action="edit-post"]');
-    //         if (!editBtn) return;
-    //         e.preventDefault(); 
-            
-    //         var post = editBtn.closest('.tc-post');
-    //         if (!post) return;
-
-
-    //       // Rerouting Magic for Media Modal
-    //         var isInsideMediaModal = editBtn.closest('#feedMediaModal');
-    //         if (isInsideMediaModal) {
-    //             var postId = post.getAttribute('data-post-id') || post.dataset.postId;
-    //             var mediaModalEl = document.getElementById('feedMediaModal');
-    //             var mediaModal = bootstrap.Modal.getOrCreateInstance(mediaModalEl);
-                
-    //             var onModalHidden = function() {
-    //                 mediaModalEl.removeEventListener('hidden.bs.modal', onModalHidden);
-    //                 var originalPost = document.getElementById('post-' + postId);
-    //                 if (originalPost) {
-    //                     originalPost.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    //                     setTimeout(function() {
-    //                         var originalEditBtn = originalPost.querySelector('[data-action="edit-post"]');
-    //                         if (originalEditBtn) originalEditBtn.click();
-    //                     }, 50);
-    //                 }
-    //             };
-    //             mediaModalEl.addEventListener('hidden.bs.modal', onModalHidden);
-    //             mediaModal.hide();
-    //             return;
-    //         }
-
-    //         // Close existing editors gracefully
-    //         var existingEditor = document.querySelector('.tc-inline-edit-wrapper');
-    //         if (existingEditor) {
-    //             var cBtn = existingEditor.querySelector('.tc-cancel-btn');
-    //             if (cBtn) cBtn.click();
-    //             if (document.querySelector('.tc-inline-edit-wrapper')) return;
-    //         }
-
-    //         var bodyDiv = post.querySelector('.tc-post__body');
-    //         var textDiv = post.querySelector('.tc-post__text');
-    //         var metaHeader = post.querySelector('.tc-post__meta');
-            
-    //         if (!textDiv || !bodyDiv || !metaHeader) return;
-
-    //         var rawText = textDiv.dataset.rawText || '';
-    //         var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
-    //         if (!updateUrl || updateUrl === 'undefined') {
-    //             var originalPostObj = document.getElementById('post-' + (post.getAttribute('data-post-id') || post.dataset.postId));
-    //             if (originalPostObj) {
-    //                 updateUrl = originalPostObj.getAttribute('data-update-url') || originalPostObj.dataset.updateUrl;
-    //             }
-    //         }
-            
-    //         // Activate Privacy Dropdown in Header
-    //         var privacyWrapper = metaHeader.querySelector('.tc-inline-privacy-dropdown');
-    //         var privacyIcon = privacyWrapper.querySelector('.tc-privacy-display');
-    //         var privacySelect = privacyWrapper.querySelector('.tc-privacy-select');
-    //         var privacyMenu = privacyWrapper.querySelector('.tc-privacy-menu');
-    //         var originalPrivacy = privacySelect.value;
-            
-    //         privacyIcon.style.cursor = 'pointer';
-    //         privacyIcon.classList.add('text-primary'); 
-    //         privacyIcon.setAttribute('data-bs-toggle', 'dropdown');
-    //         var bsDropdown = new bootstrap.Dropdown(privacyIcon); 
-
-    //         // Handle Privacy Selection & Auto-Close
-    //         var privacyChangeHandler = function(ev) {
-    //             ev.preventDefault();
-    //             var selectedVal = this.dataset.val;
-    //             privacySelect.value = selectedVal;
-                
-    //             var icons = { 'public': 'fa-earth-asia', 'friends': 'fa-user-group', 'private': 'fa-lock' };
-    //             privacyIcon.className = 'fas ' + icons[selectedVal] + ' tc-privacy-display text-primary';
-                
-    //             bsDropdown.hide(); // FIX: Explicitly hide dropdown menu immediately after selection
-    //         };
-    //         var privacyItems = privacyMenu.querySelectorAll('.dropdown-item');
-    //         privacyItems.forEach(item => item.addEventListener('click', privacyChangeHandler));
-
-    //         textDiv.style.display = 'none';
-    //         var wrapper = document.createElement('div');
-    //         wrapper.className = 'tc-inline-edit-wrapper mt-2';
-            
-    //         // Build Editor UI (With perfectly positioned empty emoji container)
-    //         wrapper.innerHTML = `
-    //             <div class="position-relative">
-    //                 <textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What's on your mind?" style="resize: none; overflow: hidden; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>
-                    
-    //                 <button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 5px; right: 5px; background: transparent; border: none; z-index: 5;">
-    //                     <i class="far fa-smile text-secondary fs-5"></i>
-    //                 </button>
-                    
-    //                 <!-- EMOJI MART CONTAINER: Z-index increased and overflow removed -->
-    //                 <div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>
-    //             </div>
-    //             <div class="d-flex justify-content-end mt-2">
-    //                 <button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>
-    //                 <button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>
-    //             </div>
-    //         `;
-
-    //         bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
-
-    //         var textarea = wrapper.querySelector('.tc-edit-textarea');
-    //         textarea.value = rawText; // Set value after DOM insertion for proper newline handling
-    //         textarea.focus();
-    //         textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
-
-    //         textarea.addEventListener('input', function() {
-    //             this.style.height = 'auto';
-    //             this.style.height = (this.scrollHeight) + 'px';
-    //         });
-    //         textarea.dispatchEvent(new Event('input')); 
-
-    //         // EMOJI-MART(Google Noto Set)
-    //         var emojiBtn = wrapper.querySelector('.tc-emoji-btn');
-    //         var emojiPicker = wrapper.querySelector('.tc-emoji-picker-container');
-    //         var isPickerLoaded = false;
-            
-    //         emojiBtn.addEventListener('click', function(ev) {
-    //             ev.stopPropagation();
-                
-    //             // Initialize picker only on first click to keep UI ultra-fast
-    //             if (!isPickerLoaded) {
-    //                 if (typeof EmojiMart !== 'undefined') {
-    //                     var pickerOptions = {
-    //                         set: 'google',
-    //                         theme: 'auto',
-    //                         navPosition: 'bottom',
-    //                         previewPosition: 'none',
-    //                         maxFrequentRows: 1,
-    //                         onEmojiSelect: function(emoji) {
-    //                             var char = emoji.native;
-    //                             var start = textarea.selectionStart;
-    //                             var end = textarea.selectionEnd;
-    //                             var val = textarea.value;
-                                
-    //                             textarea.value = val.substring(0, start) + char + val.substring(end);
-    //                             textarea.selectionStart = textarea.selectionEnd = start + char.length;
-    //                             textarea.focus();
-    //                             textarea.dispatchEvent(new Event('input')); 
-    //                         }
-    //                     };
-    //                     var picker = new EmojiMart.Picker(pickerOptions);
-    //                     emojiPicker.appendChild(picker);
-    //                     isPickerLoaded = true;
-    //                 } else {
-    //                     window.showToastMessage('error', 'Emoji library is connecting, please wait a second...');
-    //                     return;
-    //                 }
-    //             }
-
-    //             // Toggle visibility
-    //             emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
-    //         });
-
-    //         // Cleanup Function
-    //         function closeEditor(revertPrivacy) {
-    //             // Ensure dropdown hides if open
-    //             if (bsDropdown) bsDropdown.hide();
-                
-    //             privacyIcon.removeAttribute('data-bs-toggle');
-    //             privacyIcon.classList.remove('text-primary');
-    //             privacyIcon.style.cursor = 'default';
-    //             privacyItems.forEach(item => item.removeEventListener('click', privacyChangeHandler));
-                
-    //             if (revertPrivacy) {
-    //                 privacySelect.value = originalPrivacy;
-    //                 var icons = { 'public': 'fa-earth-asia', 'friends': 'fa-user-group', 'private': 'fa-lock' };
-    //                 privacyIcon.className = 'fas ' + icons[originalPrivacy] + ' tc-privacy-display';
-    //             }
-
-    //             wrapper.remove();
-    //             if (rawText !== '') textDiv.style.display = 'block';
-    //         }
-
-    //         // Cancel
-    //         var cancelBtn = wrapper.querySelector('.tc-cancel-btn');
-    //         cancelBtn.addEventListener('click', function() {
-    //             var currentVal = textarea.value.trim();
-                
-    //             if (currentVal !== rawText || privacySelect.value !== originalPrivacy) {
-    //                 Swal.fire({
-    //                     title: 'Discard changes?',
-    //                     text: 'Are you sure you want to discard your unsaved edits?',
-    //                     icon: 'warning',
-    //                     showCancelButton: true,
-    //                     showDenyButton: false,
-    //                     confirmButtonText: 'Discard',
-    //                     cancelButtonText: 'Keep editing',
-    //                     confirmButtonColor: '#d33',
-    //                     reverseButtons: true,
-    //                     allowOutsideClick: false
-    //                 }).then(function (result) {
-    //                     if (result.isConfirmed) {
-    //                         closeEditor(true);
-    //                     }
-    //                 });
-    //             } else {
-    //                 closeEditor(true);
-    //             }
-    //         });
-
-    //         // Save (AJAX)
-    //         var saveBtn = wrapper.querySelector('.tc-save-btn');
-    //         saveBtn.addEventListener('click', function() {
-    //             var newText = textarea.value.trim();
-    //             var newPrivacy = privacySelect.value;
-
-    //             saveBtn.disabled = true;
-    //             saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-    //             var formData = new URLSearchParams();
-    //             formData.append('content', newText);
-    //             formData.append('privacy', newPrivacy);
-    //             formData.append('_method', 'PUT');
-
-    //             fetch(updateUrl, {
-    //                 method: 'POST',
-    //                 headers: {
-    //                     'X-CSRF-TOKEN': csrfToken(),
-    //                     'Content-Type': 'application/x-www-form-urlencoded',
-    //                     'Accept': 'application/json'
-    //                 },
-    //                 body: formData.toString()
-    //             })
-    //             .then(res => res.json().then(data => ({ status: res.status, body: data })))
-    //             .then(res => {
-    //                 if (res.status === 200) {
-    //                     textDiv.dataset.rawText = res.body.raw;
-    //                     post.dataset.privacy = res.body.privacy;
-    //                     textDiv.innerHTML = res.body.html;
-    //                     textDiv.style.display = res.body.raw === '' ? 'none' : 'block';
-
-    //                     // Ensure UI updates properly
-    //                     var editedTag = post.querySelector('.tc-post__edited-tag');
-    //                     if (editedTag) {
-    //                         editedTag.classList.remove('d-none');
-    //                         editedTag.style.display = 'inline-block';
-    //                     }
-
-    //                     originalPrivacy = newPrivacy;
-    //                     closeEditor(false); 
-                        
-    //                     window.showToastMessage('success', res.body.message);
-    //                 } else {
-    //                     saveBtn.disabled = false;
-    //                     saveBtn.innerHTML = 'Save';
-    //                     window.showToastMessage('error', res.body.message || 'Failed to update post.');
-    //                 }
-    //             })
-    //             .catch(err => {
-    //                 saveBtn.disabled = false;
-    //                 saveBtn.innerHTML = 'Save';
-    //                 window.showToastMessage('error', 'Network error. Try again later.');
-    //             });
-    //         });
-    //     });
-    // }
 
     /* ======================================================================
        DELETE POST (Optimistic UI + Modal-Feed Global Sync)
@@ -1945,22 +1785,6 @@
                 if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-expand-alt fs-5"></i>';
             }
         }
-
-        // function setExpandedState(expand) {
-        //     isExpanded = expand;
-        //     var stageCol = mediaStage.parentElement;
-        //     if (isExpanded) {
-        //         mediaSidebar.classList.remove('d-flex');
-        //         mediaSidebar.classList.add('d-none');
-        //         stageCol.className = 'col-12 position-relative d-flex align-items-center justify-content-center h-100';
-        //         if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-compress-alt fs-5"></i>';
-        //     } else {
-        //         mediaSidebar.classList.remove('d-none');
-        //         mediaSidebar.classList.add('d-flex');
-        //         stageCol.className = 'col-lg-8 position-relative d-flex align-items-center justify-content-center h-100';
-        //         if (expandBtn) expandBtn.innerHTML = '<i class="fas fa-expand-alt fs-5"></i>';
-        //     }
-        // }
 
         function stopStageVideo() {
             var currentVideo = mediaStage.querySelector('video');
@@ -2652,6 +2476,54 @@
         }
     }
     
+    
+    //   FEED VIDEO: only one video plays at a time
+    function initVideo() {
+        var MIN_VISIBLE = 0.5; // pause once less than half of the video is on screen
+
+        function isFullscreen(video) {
+            return document.fullscreenElement === video || video.webkitDisplayingFullscreen;
+        }
+
+        function pauseVideos(keepPlaying) {
+            document.querySelectorAll('video').forEach(function (video) {
+                if (video !== keepPlaying && !video.paused) { video.pause(); }
+            });
+        }
+
+        // Only playing videos are watched, so posts added by infinite scroll need no setup.
+        var visibility = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                var video = entry.target;
+                if (entry.intersectionRatio < MIN_VISIBLE && !video.paused && !isFullscreen(video)) {
+                    video.pause();
+                }
+            });
+        }, { threshold: [0, MIN_VISIBLE] });
+
+        // "play" and "pause" do not bubble, so listen in the capture phase.
+        document.addEventListener('play', function (e) {
+            if (e.target.tagName !== 'VIDEO') { return; }
+            pauseVideos(e.target);
+            visibility.observe(e.target);
+        }, true);
+
+        document.addEventListener('pause', function (e) {
+            if (e.target.tagName === 'VIDEO') { visibility.unobserve(e.target); }
+        }, true);
+
+        // Opening another modal (create post, likes, edit...) means the user moved on.
+        document.addEventListener('show.bs.modal', function (e) {
+            document.querySelectorAll('video').forEach(function (video) {
+                if (!video.paused && !e.target.contains(video)) { video.pause(); }
+            });
+        });
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) { pauseVideos(null); }
+        });
+    }
+    
     // INITITIALIZATIONS
     initCommon();
     initTheme();
@@ -2662,6 +2534,8 @@
     initPDFPreviews();
     initInlineEdit();
     initDeletePost();
+    initVideo();
     initMediaModal();
     initPostReactions();
+    initAutoCharCounters();
 })();

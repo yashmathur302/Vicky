@@ -15,8 +15,15 @@ class FrontendResetPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email'    => ['required', 'email'],
-            'token'    => ['required', 'string'],
+            'email'=> 
+              [
+                  'required', 
+                  'email'
+              ],
+            'token'=> 
+            [
+                'required', 'string'
+            ],
             'password' => [ 
                 'required', 
                 'confirmed', 
@@ -29,7 +36,7 @@ class FrontendResetPasswordRequest extends FormRequest
     public function messages()
     {
         return [
-            'password.regex' => 'The password must not contain any spaces.'
+                       'password.regex' => 'The password must not contain any spaces.'
         ];
     }
 }

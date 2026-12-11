@@ -22,6 +22,7 @@ class PostController extends Controller
     
 public function store(Request $request)
 {
+    
     $validator = Validator::make($request->all(), [
         
         'content'=> 'nullable|string|max:5000|required_without:media',
@@ -135,31 +136,6 @@ public function store(Request $request)
 
         $postData = PostFormatter::forCreated($post, $user, $mediaList, $docFile);
 
-        // $postData = [
-            
-        //      'id' => $post->id,
-        //     'author_id' => $user->id,
-        //     'author' => $user->name,
-        //     'avatar' =>$user->avatar_url,
-        //     'time' =>'Just now',
-        //      'audience' => $post->privacy,
-        //     'text' =>$post->caption,
-        //      'feeling' => $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
-             
-        //     'location'=> $post->location_name,
-        //     'media' =>$mediaList,
-        //     'document'=> $docFile,
-        //     'likes' => 0,
-        //     'liked' => false,
-        //     'user_reaction' => null,
-        //     'top_reactions' =>[],
-        //      'reaction_counts'=> [],
-        //     'comments_count'=> 0,
-        //     'shares'=>0,
-        //     'comments' => [],
-            
-        // ];
-
         $html = view('frontend.partials.post-card', ['post' => $postData])->render();
         return response()->json(['message' => 'Post created successfully!', 'html' => $html, ]);
     } 
@@ -189,6 +165,7 @@ public function destroy($id)
     
 public function update(Request $request, $id)
 {
+    
 
 $validator = Validator::make($request->all(), [
     'content'=>'nullable|string|max:5000',
@@ -340,8 +317,8 @@ catch (\Exception $e) {
     ->where('post_id', $post->id)
     ->whereHas('user', function ($q) {
         $q->whereNull('deleted_at')
-            ->where('is_banned', false)
-            ->where('account_status', 'active');
+            ->where('is_banned', false);
+            // ->where('account_status', 'active');
     })
     ->orderBy('id', 'desc')
     ->get();

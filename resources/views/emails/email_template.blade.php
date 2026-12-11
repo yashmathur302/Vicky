@@ -1,17 +1,13 @@
 @component('mail::layout')
 
-
-
-{{-- For Empty Header (app name removed) --}}
-
+{{-- For Empty header--}}
 @slot('header')
 
 @endslot
 
 
 
-{{-- MAIN CONTENT --}}
-
+{{--main content --}}
 # Password Reset Request
 
 

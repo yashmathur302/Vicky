@@ -65,7 +65,7 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     Route::get('/post/{id}/likes',  [PostController::class, 'getLikesData'])->name('post.likes.data');
 
     Route::post('/email/verification-notification',  [FrontendAuthController::class,  'resendVerificationEmail'])
-     ->middleware(['throttle:1,1']) 
+    //  ->middleware(['throttle:1,1']) 
      ->name('verification.send');
         
         

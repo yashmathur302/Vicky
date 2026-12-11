@@ -27,8 +27,7 @@
 
 <div class="position-relative">
            
-<textarea id="postContentInput" name="content" class="composer-textarea" maxlength="5000"
-placeholder="What do you have in mind, {{ $user->first_name ?: 'there' }}?"></textarea> 
+<textarea id="postContentInput" name="content" class="composer-textarea" placeholder="What do you have in mind, {{ $user->first_name ?: 'there' }}?"></textarea> 
 
 <button type="button" class="btn btn-sm composer-emoji-btn" aria-label="Open emoji picker" title="Insert Emoji">
 <i class="far fa-smile text-secondary fs-5"></i>
@@ -56,6 +55,11 @@ placeholder="What do you have in mind, {{ $user->first_name ?: 'there' }}?"></te
 </div>
 
 <div class="upload-previews" id="postMediaPreviews"></div>
+
+<div class="d-flex justify-content-end mt-1">
+    <small id="postCharCount" class="tc-char-counter text-muted">0 / 5000</small>
+</div>
+
  <p class="post-form-error" id="postFormError" role="alert" hidden></p>
 
 <input type="file" id="postMediaInput" name="media[]" multiple hidden  accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm">

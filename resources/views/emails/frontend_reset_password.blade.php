@@ -1,7 +1,8 @@
+
 @component('mail::message')
 # Password Reset Request
 
-Hello **{{ $name }}**,
+Hello **{{ $name }}**, 
 
 We received a request to reset your password for your account associated with **{{ $email }}**.
 
@@ -9,7 +10,8 @@ We received a request to reset your password for your account associated with **
 Reset My Password
 @endcomponent
 
-<span style="color: red;">⚠️ Important:</span> This link will expire shortly.
+
+<span  style="color: red;">⚠️ Important:</span> This link will expire shortly.
 
 @if(!empty($reportUrl))
 ---
@@ -25,3 +27,4 @@ Report Unauthorized Request
 Thanks,<br>
 {{ config('app.name') }} Security Team
 @endcomponent
+
