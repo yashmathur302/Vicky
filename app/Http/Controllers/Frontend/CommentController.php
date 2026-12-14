@@ -93,70 +93,7 @@ class CommentController extends Controller
         return response()->json(['comments' => $parent['replies'] ?? []]);
     }
 
-    public function update(Request $request, $commentId)
-    {
-        $data = $request->validate([
-            'content' => 'required|string|max:1000',
-        ]);
-
-        $comment = $this->findComment($commentId);
-        $this->visiblePost($comment->post_id);
-        abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
-
-        $comment->content = trim($data['content']);
-        $comment->save();
-
-        return response()->json(['message' => 'Comment updated.']);
-    }
-
-    public function destroy($commentId)
-    {
-        $comment = $this->findComment($commentId);
-        $post = $this->visiblePost($comment->post_id);
-        abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
-
-        $deletedCount = DB::transaction(function () use ($comment, $post) {
-            $lockedPost = Post::whereKey($post->id)->lockForUpdate()->firstOrFail();
-            $comments = PostComment::where('post_id', $lockedPost->id)
-                ->get(['id', 'parent_id', 'deleted_at']);
-            $activeIds = $comments->filter(function ($item) {
-                return $item->deleted_at === null;
-            })->pluck('id')->map(function ($id) {
-                return (int) $id;
-            })->all();
-            $ids = [(int) $comment->id];
-            $parents = $ids;
-
-            while ($parents) {
-                $children = $comments->whereIn('parent_id', $parents)->pluck('id')
-                    ->map(function ($id) {
-                        return (int) $id;
-                    })
-                    ->all();
-                $ids = array_merge($ids, $children);
-                $parents = $children;
-            }
-
-            $ids = array_values(array_unique($ids));
-            $activeDeletedCount = count(array_intersect($ids, $activeIds));
-            DB::table('comment_reactions')->whereIn('comment_id', $ids)->delete();
-            PostComment::whereIn('id', $ids)->delete();
-
-            $lockedPost->comments_count = max(
-                0,
-                (int) $lockedPost->comments_count - $activeDeletedCount
-            );
-            $lockedPost->save();
-
-            return count($ids);
-        });
-
-        return response()->json([
-            'message' => 'Comment deleted.',
-            'comments_count' => max(0, (int) $post->fresh()->comments_count),
-            'deleted_count' => $deletedCount,
-        ]);
-    }
+ 
 
     public function react(Request $request, $commentId)
     {
