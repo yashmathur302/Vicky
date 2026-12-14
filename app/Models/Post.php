@@ -102,7 +102,7 @@ class Post extends Model
      */
     public function comments()
     {
-        return $this->hasMany(PostComment::class);
+        return $this->hasMany(PostComment::class)->whereNull('deleted_at');
     }
 
     /**
@@ -144,9 +144,7 @@ class Post extends Model
             PostMedia::where('post_id', $post->id)->delete();
             PostLike::where('post_id', $post->id)->delete();
 
-            // PostComment::where('post_id', $post->id)->delete();
-            // PostShare::where('post_id', $post->id)->delete();
-
+           
             // 3. DB transaction commit hone ke BAAD hi disk se files delete karo (1 batch call)
             if (!empty($mediaPaths)) {
                 DB::afterCommit(function () use ($mediaPaths) {
@@ -156,26 +154,5 @@ class Post extends Model
         });
     }
 
-    // protected static function booted()
-    // {
-    //     static::deleting(function ($post) {
-    //         // 1. Server se actual Physical Files Delete karna
-    //         $mediaItems = \App\Models\PostMedia::where('post_id', $post->id)->get();
-    //         foreach ($mediaItems as $media) {
-    //             // THE FIX: DB me sirf file ka naam hai, toh hum folder path manually add karenge
-    //             $filePath = 'posts/media/' . $media->media_url;
-                
-    //             if (\Illuminate\Support\Facades\Storage::disk('public')->exists($filePath)) {
-    //                 \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
-    //             }
-    //         }
-
-    //         // 2. Database se Related Data saaf karna (Cascade Clean)
-    //         \App\Models\PostMedia::where('post_id', $post->id)->delete();
-    //         \App\Models\PostLike::where('post_id', $post->id)->delete();
-            
-    //         // \App\Models\PostComment::where('post_id', $post->id)->delete();
-    //         // \App\Models\PostShare::where('post_id', $post->id)->delete();
-    //     });
-    // }
+    
 }

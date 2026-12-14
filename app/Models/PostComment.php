@@ -4,11 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PostComment extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     /**
      * The table associated with the model.
@@ -68,7 +67,8 @@ class PostComment extends Model
      */
     public function parent()
     {
-        return $this->belongsTo(PostComment::class, 'parent_id');
+        return $this->belongsTo(PostComment::class, 'parent_id')
+            ->whereNull('post_comments.deleted_at');
     }
 
     /**
@@ -76,6 +76,15 @@ class PostComment extends Model
      */
     public function replies()
     {
-        return $this->hasMany(PostComment::class, 'parent_id');
+        return $this->hasMany(PostComment::class, 'parent_id')
+            ->whereNull('deleted_at');
+    }
+
+    /**
+     * Reactions added to this comment.
+     */
+    public function reactions()
+    {
+        return $this->hasMany(CommentReaction::class, 'comment_id');
     }
 }

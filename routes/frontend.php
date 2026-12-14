@@ -7,12 +7,13 @@ use App\Http\Controllers\Frontend\AuthController as FrontendAuthController;
 use App\Http\Controllers\Frontend\HomeController;
 
 use App\Http\Controllers\Frontend\PostController;
+use App\Http\Controllers\Frontend\CommentController;
 
 
 // Guest routes
 Route::middleware('guest:web')->controller(FrontendAuthController::class)->group(function ()
 {
-    
+
 Route::get('/login', 'getLogin')->name('login');
 Route::post ('/login-submit', 'postLogin')->name('login.submit');
 
@@ -67,8 +68,23 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     Route::post('/email/verification-notification',  [FrontendAuthController::class,  'resendVerificationEmail'])
     //  ->middleware(['throttle:1,1']) 
      ->name('verification.send');
-        
-        
+
+    Route::get('/posts/{postId}/comments', [CommentController::class, 'index'])
+        ->name('post.comments.index');
+    Route::post('/posts/{postId}/comments', [CommentController::class, 'store'])
+        ->name('post.comments.store');
+
+
+    Route::get('/comments/{commentId}/replies', [CommentController::class, 'replies'])
+        ->name('post.comments.replies');
+
+    Route::patch('/comments/{commentId}', [CommentController::class, 'update'])
+        ->name('post.comments.update');
+    Route::delete('/comments/{commentId}', [CommentController::class, 'destroy'])
+        ->name('post.comments.destroy');
+
+    Route::post('/comments/{commentId}/reactions', [CommentController::class, 'react'])
+        ->name('post.comments.react');
 });
 
 

@@ -2,6 +2,9 @@
          data-post-id="{{ $post['id'] }}"
          data-like-url="{{ route('post.like') }}"
          data-likes-data-url="{{ route('post.likes.data', ['id' => $post['id']]) }}"
+         data-comments-url="{{ route('post.comments.index', ['postId' => $post['id']]) }}"
+         data-comment-store-url="{{ route('post.comments.store', ['postId' => $post['id']]) }}"
+         data-comment-action-url="{{ route('post.comments.update', ['commentId' => '__COMMENT_ID__']) }}"
          data-delete-url="{{ route('post.destroy', $post['id']) }}"
          data-update-url="{{ route('post.update', $post['id']) }}"
          data-privacy="{{ $post['audience'] }}"
@@ -65,18 +68,8 @@
                     <i class="far fa-bookmark"></i> Save post
                 </button>
 
-                @if ($post['is_owner'])
-                    <button type="button" class="dropdown-item" data-action="edit-post">
-                        <i class="far fa-edit"></i> Edit Post
-                    </button>
-                    <button type="button" class="dropdown-item text-danger" data-action="delete-post">
-                        <i class="far fa-trash-alt"></i> Delete Post
-                    </button>
-                @else
-                    <button type="button" class="dropdown-item" data-action="report">
-                        <i class="far fa-flag"></i> Report post
-                    </button>
-                @endif
+              
+                  
             </div>
         </div>
     </header>
@@ -124,7 +117,9 @@
             </span>
             <span class="js-like-count" data-count="{{ $post['likes'] }}">{{ $post['likes'] }}</span>
         </button>
-        <span class="tc-post__stats-right">{{ $post['comments_count'] }} comments &middot; {{ $post['shares'] }} shares</span>
+        <span class="tc-post__stats-right">
+            <span class="js-comment-count">{{ $post['comments_count'] }}</span> comments &middot; {{ $post['shares'] }} shares
+        </span>
     </div>
 
     <div class="tc-post__actions">
@@ -149,23 +144,23 @@
         <button type="button" class="tc-act" data-action="share"><i class="far fa-share-from-square"></i> Share</button>
     </div>
 
-    <div class="tc-post__comments" hidden>
-        @foreach ($post['comments'] as $comment)
-            <div class="tc-comment">
-                <img src="{{ $comment['avatar'] }}" alt="" class="user-avatar avatar-xs" loading="lazy">
-                <div>
-                    <div class="tc-comment__bubble">
-                        <strong>{{ $comment['author'] }}</strong>
-                        <p>{{ $comment['text'] }}</p>
-                    </div>
-                    <small class="tc-comment__time">{{ $comment['time'] }}</small>
-                </div>
-            </div>
-        @endforeach
-
+    <div class="tc-post__comments" data-comments-box hidden>
+        <div class="tc-comments-list" data-comments-list></div>
+        <div class="tc-comments-load-more-wrap" data-comments-load-more-wrap hidden>
+            <button type="button" class="tc-comments-load-more" data-comments-load-more aria-label="View more comments" hidden>+</button>
+        </div>
         <form class="tc-comment-form" data-comment-form>
-            <input type="text" name="content" maxlength="1000" placeholder="Write a comment..." aria-label="Write a comment" autocomplete="off">
-            <button type="submit" aria-label="Send comment"><i class="fas fa-paper-plane"></i></button>
+            <div class="tc-comment-emojis" aria-label="Add an emoji">
+                @foreach (['😊', '❤️', '😂', '😮', '😢', '👍'] as $emoji)
+                    <button type="button" data-comment-emoji="{{ $emoji }}" aria-label="Add {{ $emoji }}">{{ $emoji }}</button>
+                @endforeach
+            </div>
+            <div class="tc-comment-form__row">
+                <input type="text" name="content" maxlength="1000" placeholder="Write a comment..." aria-label="Write a comment" autocomplete="off" required>
+                <button type="button" class="tc-comment-cancel" data-comment-cancel aria-label="Cancel comment"><i class="fas fa-xmark"></i></button>
+                <button type="submit" aria-label="Send comment"><i class="fas fa-paper-plane"></i></button>
+            </div>
         </form>
+        <small class="tc-comment-error" data-comment-error hidden></small>
     </div>
 </article>
