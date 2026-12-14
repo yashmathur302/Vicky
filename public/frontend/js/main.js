@@ -1286,12 +1286,7 @@
             reactionWrap.appendChild(picker);
             actions.appendChild(reactionWrap);
 
-            if (comment.is_owner) {
-                addCommentButton(actions, 'Edit', 'data-comment-edit', comment.id)
-                    .classList.add('tc-comment__action');
-                addCommentButton(actions, 'Delete', 'data-comment-delete', comment.id)
-                    .classList.add('tc-comment__action', 'tc-comment__action--delete');
-            }
+           
             addCommentButton(actions, 'Reply', 'data-comment-reply', comment.id)
                 .classList.add('tc-comment__action');
             if (commentReplies.length) {
