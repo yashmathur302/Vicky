@@ -95,7 +95,7 @@ class UserController extends Controller
                     }
                 }
             ],
-            'password' => [ 'required', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols(), 'regex:/^[A-Z]\S*$/' ],
+            'password' => [ 'required', 'confirmed', Password::min(8)->max(20)->mixedCase()->numbers()->symbols(), 'regex:/^\S*$/' ],
         ]);
 
         // Validation fail -> JSON error response 
@@ -199,7 +199,7 @@ class UserController extends Controller
             'education'        => 'nullable|string',
             'password' => [ 
                 'nullable', 'confirmed',
-                Password::min(8)->mixedCase()->numbers()->symbols(),
+                Password::min(8)->max(20)->mixedCase()->numbers()->symbols(),
                 'regex:/^\S*$/',
             ],
         ], [
