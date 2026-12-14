@@ -1,37 +1,56 @@
-$(document).ready(function() {
-    
-    // 1. USERS CREATE MODULE
-    if ($('#createUserForm').length) {
-        $('#createUserForm').on('submit', function(e) {
-            e.preventDefault();
 
-            let $btn = $('#saveUserBtn');
-            let form = $(this);
+$(document).ready(function () {
+    $(document).on('submit', '#createUserForm', function (e) {
+    e.preventDefault();
+    var form = $(this);
+    var btn =  form.find('button[type="submit"]');
 
-            $.ajax({
-                url: form.attr('action'), // Route automatically form ke action se mil jayega
-                type: 'POST',
-                data: form.serialize(),
-                beforeSend: function() {
-                    $btn.prop('disabled', true).text('Saving...');
-                },
-                success: function(response) {
-                    if(response.status === 'success') {
-                        window.location.href = response.redirect || window.location.href; 
-                    }
-                },
-                error: function(xhr) {
-                    $btn.prop('disabled', false).text('Save');
-                    if (xhr.status === 422) {
-                        showToastMessage('warning', xhr.responseJSON.message); 
-                    } else {
-                        showToastMessage('error', "Something went wrong. Please try again.");
-                    }
+         if (btn.prop('disabled')) {
+          return;
+         }   
+
+        var btnText = btn.text();
+        
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            data: form.serialize(),
+            beforeSend: function () {
+                 btn.prop('disabled', true).text('Saving...');
+            },
+            success: function (response) {
+            if (response && response.status === 'success') {
+                if (response.redirect) {
+
+                    window.location.href = response.redirect;
+                }else {
+                    window.location.reload();
                 }
-            });
-        });
-    }
+                return;
+            }
+             btn.prop('disabled', false).text(btnText);
+              var message = (response && response.message) ? response.message
+                : 'Unable to save record. Please try again.';
 
-    // Yahan future me events ya categories ka create form add kar sakte hain
-    // if ($('#createEventForm').length) { ... }
+               showToastMessage('warning', message);
+            },
+            error: function (xhr) {
+             btn.prop('disabled', false).text(btnText);
+
+                if (xhr.status === 422) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Please check the form inputs.';
+                    showToastMessage('warning', msg);
+
+                }
+                else if (xhr.status === 419) {
+                    showToastMessage('error', 'Your session expired. Please refresh the page and try again.');
+                } 
+                else { showToastMessage('error', 'Something went wrong. Please try again.'); }
+            }
+        });
+
+
+    });
+
 });
+

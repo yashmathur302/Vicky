@@ -1,386 +1,190 @@
-// Events List JS 
+$(function () {
+    var SEARCH_DELAY_MS = 300;
 
-$(document).ready(function() {
+var listPages = [
+        {
+            table: '#event-table-body',
+            filters: '#event-filters-container',
+            errorText: 'Failed to load filtered events.',
+            params: function () {
+                return {
+                 search_title: $('#search_title').val(),
+                  category_id: $('#filter_category').val(),
+                 status: $('#filter_status').val()
+                };
+            }
+        },
+        {
+            table: '#user-table-body',
+             filters: '#users-filters-container',
+             errorText: 'Failed to load filtered users.',
+            params: function () {
+                       return { search_name: $('#search_name').val() };
+            }
+        },
+        {
+             table: '#banned-user-table-body',
+            filters: '#banned-users-filters-container',
+             errorText: 'Failed to load filtered banned users.',
+            params: function () {
+                    return { search_name: $('#search_banned_name').val() };
+            }
 
-    let typingTimer;                
+        },
 
-    let doneTypingInterval = 300;  
+        {
+             table: '#category-table-body',
+            filters: '#categories-filters-container',
+            errorText: 'Failed to load filtered categories.',
+            params: function () {
+                return { search_name: $('#search_name').val() };
+            }
+        }
+];
 
+var listPage = listPages.find(function (page) {
+return $(page.table).length > 0;
+});
 
+if (listPage) {
+    initListFilters(listPage);
+}
 
-    // EVENTS list js
+function initListFilters(page) {
+var searchTimer = null;
+var pendingRequest = null;
+var lastQuery = $.param(page.params());
 
-    if ($('#event-table-body').length) {
-
-        $('.filter-input').on('keyup change', function () {
-
-            clearTimeout(typingTimer);
-
-            typingTimer = setTimeout(fetchEvents, doneTypingInterval);
-
-        });
-
-
-
-        function fetchEvents() {
-
-            let search_title = $('#search_title').val();
-
-            let category_id = $('#filter_category').val();
-
-            let status = $('#filter_status').val();
-
-            let ajaxUrl = $('#event-filters-container').data('url'); // Events ka URL
-
-
-
-            $.ajax({
-
-                url: ajaxUrl,
-
-                type: "GET",
-
-                data: { search_title: search_title, category_id: category_id, status: status },
-
-                success: function(response) {
-
-                    $('#event-table-body').html($(response).find('#event-table-body').html());
-
-                    $('#pagination-container').html($(response).find('#pagination-container').html());
-
-                },
-
-                error: function() { showToastMessage('error', "Failed to load filtered events."); }
-
-            });
-
+    function replaceFrom($doc, selector) {
+    var $fresh = $doc.find(selector);
+         if ($fresh.length) {
+             $(selector).html($fresh.html());
+         }
         }
 
+        function reloadTable() {
+            var params = page.params();
+            var query = $.param(params);
+             if (query === lastQuery) {
+                return;
+            }
+            lastQuery = query;
+            if (pendingRequest) {
+                pendingRequest.abort();
+            }
+            pendingRequest = $.ajax({
+                url: $(page.filters).data('url'),
+                 type: 'GET',
+                data: params
+            })
+                .done(function (html) {
+                    var $doc = $(new DOMParser().parseFromString(html, 'text/html'));
+                     replaceFrom($doc, page.table);
+                    replaceFrom($doc, '#pagination-container');
+                })
+                .fail(function (xhr, textStatus) {
+                    if (textStatus === 'abort') {
+                        return;
+                    }
+                    lastQuery = null;
+                    showToastMessage('error', page.errorText);
+                });
+        }
+
+                $('.filter-input').on('input change', function () {
+                clearTimeout(searchTimer);
+                    searchTimer = setTimeout(reloadTable, SEARCH_DELAY_MS);
+                });
     }
 
 
 
-    // USERS list js
-
-    if ($('#user-table-body').length) {
-
-        $('.filter-input').on('keyup', function () {
-
-            clearTimeout(typingTimer);
-
-            typingTimer = setTimeout(fetchUsers, doneTypingInterval);
-            // typingTimer = setTimeout(fetchUsers); // for instant filtering 
-
-        });
-
-
-
-        function fetchUsers() {
-
-            let search_name = $('#search_name').val();
-
-            let search_username = $('#search_username').val();
-
-            let ajaxUrl = $('#users-filters-container').data('url'); // Users ka URL
-
-
-
-            $.ajax({
-
-                url: ajaxUrl,
-
-                type: "GET",
-
-                data: { search_name: search_name, search_username: search_username },
-
-                success: function(response) {
-
-                    $('#user-table-body').html($(response).find('#user-table-body').html());
-
-                    $('#pagination-container').html($(response).find('#pagination-container').html());
-
-                },
-
-                error: function() { showToastMessage('error', "Failed to load filtered users."); }
-
-            });
-
+    function submitModalForm($form, buttonSelector, busyText, options) {
+         var $button = $(buttonSelector);
+        if ($button.prop('disabled')) {
+            return;
         }
+        var buttonText = $button.text();
+        $.ajax({
+            url: $form.attr('action'),
+            type: 'POST',
+            data: $form.serialize(),
+            beforeSend: function () {
+                     $button.prop('disabled', true).text(busyText);
+            }
+        })
+            .done(function (response) {
+               if (response && response.status === 'success') {
+                if (options.followRedirect && response.redirect) {
+                    window.location.href = response.redirect;
+                } else {
+                            window.location.reload();
+                }
+                return;
+               }
 
-    }
 
-    // BANNED USERS LIST JS
-    if ($('#banned-user-table-body').length) {
-        
-        // Keyup event par typing timer trigger hoga
-        $('.filter-input').on('keyup', function () {
-            clearTimeout(typingTimer);
-            typingTimer = setTimeout(fetchBannedUsers, doneTypingInterval);
-        });
 
-        function fetchBannedUsers() {
-            // Nayi input ID se data fetch kar rahe hain
-            let search_name = $('#search_banned_name').val();
-            let ajaxUrl = $('#banned-users-filters-container').data('url');
+                       $button.prop('disabled', false).text(buttonText);
+                        showToastMessage('warning', (response && response.message) || 'Unable to save changes. Please try again.');
+            })
+            .fail(function (xhr) {
+                $button.prop('disabled', false).text(buttonText);
 
-            $.ajax({
-                url: ajaxUrl,
-                type: "GET",
-                // search_name key bhej rahe hain, taaki controller ka purana filter block exact match kare
-                data: { search_name: search_name },
-                success: function(response) {
-                    $('#banned-user-table-body').html($(response).find('#banned-user-table-body').html());
-                    $('#pagination-container').html($(response).find('#pagination-container').html());
-                },
-                error: function() { showToastMessage('error', "Failed to load filtered banned users."); }
+                if (xhr.status === 422) {
+                    showToastMessage('warning', (xhr.responseJSON && xhr.responseJSON.message) || 'Please check the form inputs.');
+                }else if (xhr.status === 419) {
+                             showToastMessage('error', 'Your session expired. Please refresh the page and try again.');
+                } 
+                else {
+                   showToastMessage('error', 'Something went wrong. Please try again.');
+                }
             });
-        }
     }
 
 
 
-    //Category List JS
+
+    function clearFormOnClose(modalSelector, formSelector) {
+        $(modalSelector).on('hidden.bs.modal', function () {
+            var form = $(formSelector)[0];
+            if (form) {
+                form.reset();
+            }
+        });
+    }
+
+
+
+    $(document).on('click', '.delete-record-btn', function () {
+        var deleteUrl = $(this).data('delete-url');
+        if (deleteUrl && typeof confirmGlobalDelete === 'function') {
+                confirmGlobalDelete(deleteUrl);
+        }
+    });
 
     if ($('#category-table-body').length) {
+    $('#createCategoryForm').on('submit', function (e) {
+        e.preventDefault();
+        submitModalForm($(this), '#saveCategoryBtn', 'Saving...', { followRedirect: true });
+    });
 
-        $('.filter-input').on('keyup', function () {
+    $('#updateCategoryForm').on('submit', function (e) {
+          e.preventDefault();
+            submitModalForm($(this), '#updateCategoryBtn', 'Updating...', { followRedirect: false });
+    });
 
-            clearTimeout(typingTimer); 
 
-            typingTimer = setTimeout(fetchCategories, doneTypingInterval); 
 
+        $(document).on('click', '.edit-category-btn', function () {
+            var $edit = $(this);
+             $('#updateCategoryForm').attr('action', $edit.attr('data-action'));
+            $('#update_name').val($edit.attr('data-name'));
+             $('#update_status').val($edit.attr('data-status'));
+             $('#updateCategoryModal').modal('show');
         });
 
-
-
-        function fetchCategories() {
-
-            let search_name = $('#search_name').val();
-
-            let ajaxUrl = $('#categories-filters-container').data('url'); // Users ka URL
-
-
-
-            $.ajax({
-
-                url: ajaxUrl,
-
-                type: "GET",
-
-                data: { search_name: search_name, },
-
-                success: function(response) {
-
-                    $('#category-table-body').html($(response).find('#category-table-body').html());
-
-                    $('#pagination-container').html($(response).find('#pagination-container').html());
-
-                },
-
-                error: function() { showToastMessage('error', "Failed to load filtered categories."); }
-
-            });
-
-        }
-
-
-
-        // 3. Create Form AJAX Submission
-
-        $('#createCategoryForm').on('submit', function(e) {
-
-            e.preventDefault(); 
-
-            
-
-            let $btn = $('#saveCategoryBtn');
-
-            let form = $(this);
-
-
-
-            $.ajax({
-
-                url: form.attr('action'),
-
-                type: 'POST',
-
-                data: form.serialize(),
-
-                beforeSend: function() {
-
-                    $btn.prop('disabled', true).text('Saving...');
-
-                },
-
-                success: function(response) {
-
-                    if(response.status === 'success') {
-
-                        // Reload page to show new data
-
-                        window.location.href = response.redirect || window.location.href; 
-
-                        // window.location.reload();
-
-                    }
-
-                },
-
-                error: function(xhr) {
-
-                    $btn.prop('disabled', false).text('Save');
-
-                    if (xhr.status === 422) {
-
-                        showToastMessage('warning', xhr.responseJSON.message); 
-
-                    } else {
-
-                        showToastMessage('error', "Something went wrong. Please try again.");
-
-                    }
-
-                }
-
-            });
-
-        });
-
-
-
-        // 4. Populate Update Modal with Data
-
-        // Using delegation $(document).on() so it works even after AJAX filtering
-
-        $(document).on('click', '.edit-category-btn', function() {
-
-            let actionUrl = $(this).data('action');
-
-            let name = $(this).data('name');
-
-            let status = $(this).data('status');
-
-
-
-            // Set Form Data
-
-            $('#updateCategoryForm').attr('action', actionUrl);
-
-            $('#update_name').val(name);
-
-            $('#update_status').val(status);
-
-
-
-            // Open Modal
-
-            $('#updateCategoryModal').modal('show');
-
-        });
-
-
-
-        // 5. Update Form AJAX Submission
-
-        $('#updateCategoryForm').on('submit', function(e) {
-
-            e.preventDefault(); 
-
-            
-
-            let $btn = $('#updateCategoryBtn');
-
-            let form = $(this);
-
-
-
-            $.ajax({
-
-                url: form.attr('action'),
-
-                type: 'POST',
-
-                data: form.serialize(),
-
-                beforeSend: function() {
-
-                    $btn.prop('disabled', true).text('Updating...');
-
-                },
-
-                success: function(response) {
-
-                    if(response.status === 'success') {
-
-                        window.location.reload();
-
-                    }
-
-                },
-
-                error: function(xhr) {
-
-                    $btn.prop('disabled', false).text('Update');
-
-                    
-
-                    // ALERT ko hata kar TOAST lagaya gaya hai UX consistency ke liye
-
-                    if (xhr.status === 422) {
-
-                        showToastMessage('warning', xhr.responseJSON.message);
-
-                    } else {
-
-                        showToastMessage('error', "Something went wrong. Please try again.");
-
-                    }
-
-                }
-
-                // error: function(xhr) {
-
-                //     $btn.prop('disabled', false).text('Update');
-
-                //     if (xhr.status === 422) {
-
-                //         alert(xhr.responseJSON.message);
-
-                //     } else {
-
-                //         alert("Something went wrong. Please try again.");
-
-                //     }
-
-                // }
-
-            });
-
-        });
-
-
-
-        // 6. Modal Clear Logic
-
-        $('#createCategoryModal').on('hidden.bs.modal', function () {
-
-            $('#createCategoryForm')[0].reset();
-
-            $('#saveCategoryBtn').prop('disabled', false).text('Save');
-
-        });
-
-
-
-        $('#updateCategoryModal').on('hidden.bs.modal', function () {
-
-            $('#updateCategoryForm')[0].reset();
-
-            $('#updateCategoryBtn').prop('disabled', false).text('Update');
-
-        });
-
+        clearFormOnClose('#createCategoryModal', '#createCategoryForm');
+         clearFormOnClose('#updateCategoryModal', '#updateCategoryForm');
     }
-
 });
