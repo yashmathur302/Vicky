@@ -144,7 +144,11 @@ class Post extends Model
             PostMedia::where('post_id', $post->id)->delete();
             PostLike::where('post_id', $post->id)->delete();
 
-           
+            $commentIds = PostComment::where('post_id', $post->id)->select('id');
+
+            CommentReaction::whereIn('comment_id', $commentIds)->delete();
+            PostComment::where('post_id', $post->id)->delete();
+
             // 3. DB transaction commit hone ke BAAD hi disk se files delete karo (1 batch call)
             if (!empty($mediaPaths)) {
                 DB::afterCommit(function () use ($mediaPaths) {
