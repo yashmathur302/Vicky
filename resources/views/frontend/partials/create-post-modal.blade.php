@@ -57,7 +57,7 @@
 <div class="upload-previews" id="postMediaPreviews"></div>
 
 <div class="d-flex justify-content-end mt-1">
-    <small id="postCharCount" class="tc-char-counter text-muted">0 / 5000</small>
+    <small id="postCharCount" class="tc-char-counter text-muted">0 / 3000</small>
 </div>
 
  <p class="post-form-error" id="postFormError" role="alert" hidden></p>

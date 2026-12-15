@@ -800,7 +800,8 @@
             showError([]);
 
             var formData = new FormData(form);
-            formData.delete('media[]'); 
+            formData.set('content', content.value.replace(/\r\n?/g, '\n'));
+            formData.delete('media[]');
             items.forEach(function (it) {
                 formData.append('media[]', it.file);
             });
