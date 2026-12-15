@@ -1015,6 +1015,11 @@
         var done    = false;
         var observer;
         var activeComposer = null;
+        var commentReactionOpenTimer = null;
+        var commentReactionCloseTimer = null;
+        var commentReactionLongPressTimer = null;
+        var commentReactionLongPressToggle = null;
+        var commentReactionTouchStart = null;
         var commentsBatchSize = 5;
         var repliesBatchSize = 5;
 
@@ -1141,6 +1146,46 @@
             if (countLabel) { countLabel.textContent = count; }
         }
 
+        var commentMaxLength = 500;
+
+        function updateCommentComposer(input) {
+            var form = input.closest('[data-comment-form], [data-comment-edit-form]');
+            if (!form) { return; }
+
+            var length = Array.from(input.value).length;
+            var submitButton = form.querySelector('button[type="submit"]');
+            var error = commentFormError(form);
+
+            if (submitButton) {
+                submitButton.disabled = !input.value.trim() || length > commentMaxLength;
+            }
+
+            if (error) {
+                if (length > commentMaxLength) {
+                    var charactersToRemove = length - commentMaxLength;
+                    var characterLabel = charactersToRemove === 1 ? 'character' : 'characters';
+                    error.textContent = 'This comment exceeds the 500-character limit. Remove ' +
+                        charactersToRemove + ' ' + characterLabel + '.';
+                    error.hidden = false;
+                    error.dataset.commentLengthError = 'true';
+                } else if (
+                    error.dataset.commentLengthError === 'true' ||
+                    error.textContent === 'Please write a comment.'
+                ) {
+                    error.hidden = true;
+                    delete error.dataset.commentLengthError;
+                }
+            }
+        }
+
+        function commentFormError(form) {
+            var error = form.querySelector('[data-comment-error], [data-comment-edit-error]');
+            if (error) { return error; }
+
+            var sibling = form.nextElementSibling;
+            return sibling && sibling.matches('[data-comment-error]') ? sibling : null;
+        }
+
         function mainComposer(post) {
             return post.querySelector('.tc-post__comments > [data-comment-form]');
         }
@@ -1151,8 +1196,25 @@
             if (form) {
                 form.hidden = true;
                 var input = form.querySelector('input[name="content"]');
-                if (input) { input.value = ''; }
+                if (input) {
+                    input.value = '';
+                    updateCommentComposer(input);
+                }
             }
+        }
+
+        function closeCommentEditor(form) {
+            if (!form) { return; }
+            var comment = form.closest('.tc-comment');
+            if (!comment) { return; }
+
+            var text = comment.querySelector('.tc-comment__bubble p');
+            var time = comment.querySelector('.tc-comment__time');
+            var actions = comment.querySelector('.tc-comment__actions');
+            if (text) { text.hidden = false; }
+            if (time) { time.hidden = false; }
+            if (actions) { actions.hidden = false; }
+            form.remove();
         }
 
         function openComposer(post, form) {
@@ -1250,6 +1312,7 @@
             reactToggle.type = 'button';
             reactToggle.className = 'tc-comment__react-toggle';
             reactToggle.dataset.commentReactToggle = comment.id;
+            reactToggle.dataset.userReaction = comment.user_reaction || '';
             reactToggle.setAttribute('aria-label', 'React to comment');
             reactToggle.setAttribute('aria-expanded', 'false');
 
@@ -1268,13 +1331,22 @@
                 reactToggle.appendChild(heartIcon);
             }
 
-            if (reactionTotal) {
-                var reactionCount = document.createElement('span');
-                reactionCount.className = 'tc-comment__reaction-count';
-                reactionCount.textContent = reactionTotal;
-                reactToggle.appendChild(reactionCount);
-            }
             reactionWrap.appendChild(reactToggle);
+
+            if (reactionTotal) {
+                var reactionDataUrl = post.dataset.commentReactionsUrl ||
+                    (post.dataset.commentActionUrl ? post.dataset.commentActionUrl + '/reactions' : '');
+                var reactionCount = document.createElement('button');
+                reactionCount.type = 'button';
+                reactionCount.className = 'tc-comment__reaction-count';
+                reactionCount.dataset.commentReactionCount = '';
+                reactionCount.dataset.commentReactionsUrl = reactionDataUrl
+                    ? reactionDataUrl.replace('__COMMENT_ID__', comment.id)
+                    : '';
+                reactionCount.textContent = reactionTotal;
+                reactionCount.setAttribute('aria-label', 'View ' + reactionTotal + ' comment reactions');
+                reactionWrap.appendChild(reactionCount);
+            }
 
             var picker = document.createElement('div');
             picker.className = 'tc-comment__reaction-picker';
@@ -1287,17 +1359,23 @@
             reactionWrap.appendChild(picker);
             actions.appendChild(reactionWrap);
 
-           
+            if (comment.is_owner) {
+                addCommentButton(actions, 'Edit', 'data-comment-edit', comment.id)
+                    .classList.add('tc-comment__action');
+                addCommentButton(actions, 'Delete', 'data-comment-delete', comment.id)
+                    .classList.add('tc-comment__action', 'tc-comment__action--delete');
+            }
             addCommentButton(actions, 'Reply', 'data-comment-reply', comment.id)
                 .classList.add('tc-comment__action');
             if (commentReplies.length) {
                 var repliesToggle = addCommentButton(
                     actions,
-                    'View replies',
+                    'View all (' + commentReplies.length + ')',
                     'data-replies-toggle',
                     comment.id
                 );
                 repliesToggle.className = 'tc-comment__action tc-comment__replies-toggle';
+                repliesToggle.dataset.replyCount = commentReplies.length;
                 repliesToggle.setAttribute('aria-expanded', 'false');
             }
             content.appendChild(actions);
@@ -1308,19 +1386,13 @@
             replyForm.dataset.parentId = comment.id;
             replyForm.hidden = true;
             replyForm.innerHTML =
-                '<div class="tc-comment-emojis" aria-label="Add an emoji">' +
-                    '<button type="button" data-comment-emoji="😊" aria-label="Add 😊">😊</button>' +
-                    '<button type="button" data-comment-emoji="❤️" aria-label="Add ❤️">❤️</button>' +
-                    '<button type="button" data-comment-emoji="😂" aria-label="Add 😂">😂</button>' +
-                    '<button type="button" data-comment-emoji="😮" aria-label="Add 😮">😮</button>' +
-                    '<button type="button" data-comment-emoji="😢" aria-label="Add 😢">😢</button>' +
-                    '<button type="button" data-comment-emoji="👍" aria-label="Add 👍">👍</button>' +
-                '</div>' +
+                '<div class="tc-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
                 '<div class="tc-comment-form__row">' +
-                    '<input type="text" name="content" maxlength="1000" placeholder="Write a reply..." aria-label="Write a reply" autocomplete="off" required>' +
-                    '<button type="button" class="tc-comment-cancel" data-comment-cancel aria-label="Cancel reply"><i class="fas fa-xmark"></i></button>' +
-                    '<button type="submit" aria-label="Send reply"><i class="fas fa-paper-plane"></i></button>' +
-                '</div>';
+                    '<input type="text" name="content" data-comment-content placeholder="Write a reply..." aria-label="Write a reply" autocomplete="off" required>' +
+                    '<button type="button" class="tc-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
+                    '<button type="submit" aria-label="Send reply" disabled><i class="fas fa-paper-plane"></i></button>' +
+                '</div>' +
+                '<small class="tc-comment-error" data-comment-error hidden></small>';
             content.appendChild(replyForm);
 
             var replies = document.createElement('div');
@@ -1390,14 +1462,7 @@
             var loadMoreWrap = post.querySelector('[data-comments-load-more-wrap]');
             var hasMore = end < comments.length;
             if (loadMore) { loadMore.hidden = !hasMore; }
-            if (loadMoreWrap) {
-                if (hasMore) {
-                    post._commentsMoreShown = true;
-                    loadMoreWrap.hidden = false;
-                } else {
-                    loadMoreWrap.hidden = !post._commentsMoreShown;
-                }
-            }
+            if (loadMoreWrap) { loadMoreWrap.hidden = !hasMore; }
         }
 
         function loadMoreComments(post) {
@@ -1408,8 +1473,6 @@
 
             var end = Math.min(start + commentsBatchSize, post._commentsData.length);
             appendCommentRange(post, start, end, true);
-            var list = post.querySelector('[data-comments-list]');
-            list.scrollTop = list.scrollHeight;
         }
 
         function loadComments(post) {
@@ -1424,23 +1487,13 @@
                 closeComposer(activeComposer.form);
             }
             return commentRequest(post.dataset.commentsUrl, 'GET').then(function (data) {
-                var visibleCount = post._visibleMainCommentCount || commentsBatchSize;
+                var visibleCount = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize);
                 var comments = data.comments || [];
                 visibleCount = Math.min(visibleCount, comments.length);
 
                 post._commentsData = comments;
                 list.textContent = '';
                 appendCommentRange(post, 0, visibleCount, false);
-
-                if (comments.length > visibleCount) {
-                    if (!post._commentsListPinned) {
-                        list.style.height = list.offsetHeight + 'px';
-                        post._commentsListPinned = true;
-                    }
-                } else if (!comments.length) {
-                    list.style.height = '';
-                    post._commentsListPinned = false;
-                }
 
                 setCommentCount(post, data.comments_count);
                 box.dataset.loaded = '1';
@@ -1465,35 +1518,105 @@
             });
         }
 
+        function showCommentReactionPicker(toggle) {
+            var wrap = toggle.closest('.tc-comment__reaction-wrap');
+            var picker = wrap && wrap.querySelector('.tc-comment__reaction-picker');
+            if (!picker) { return; }
+
+            document.querySelectorAll('.tc-comment__reaction-picker:not([hidden])').forEach(function (otherPicker) {
+                if (otherPicker === picker) { return; }
+                otherPicker.hidden = true;
+                var otherToggle = otherPicker.closest('.tc-comment__reaction-wrap')
+                    .querySelector('[data-comment-react-toggle]');
+                if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'false'); }
+            });
+
+            picker.hidden = false;
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+
+        function hideCommentReactionPicker(toggle) {
+            var wrap = toggle && toggle.closest('.tc-comment__reaction-wrap');
+            var picker = wrap && wrap.querySelector('.tc-comment__reaction-picker');
+            if (picker) { picker.hidden = true; }
+            if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
+        }
+
         // Post actions (event delegation)
         document.body.addEventListener('click', function (e) {
+            var clickedReactionToggle = e.target.closest('[data-comment-react-toggle]');
+            if (commentReactionLongPressToggle && clickedReactionToggle === commentReactionLongPressToggle) {
+                commentReactionLongPressToggle = null;
+                e.preventDefault();
+                return;
+            }
+            if (commentReactionLongPressToggle && !e.target.closest('[data-comment-reaction]')) {
+                commentReactionLongPressToggle = null;
+            }
+
+            var emojiToggle = e.target.closest('[data-comment-emoji-toggle]');
+            if (emojiToggle) {
+                var emojiForm = emojiToggle.closest('[data-comment-form], [data-comment-edit-form]');
+                var composer = emojiForm && emojiForm.querySelector('input[name="content"], textarea[name="content"]');
+                var emojiPicker = emojiForm && emojiForm.querySelector('[data-comment-emoji-picker]');
+                if (!composer || !emojiPicker) { return; }
+
+                var wasOpen = !emojiPicker.hidden;
+                document.querySelectorAll('[data-comment-emoji-picker]').forEach(function (pickerContainer) {
+                    pickerContainer.hidden = true;
+                });
+                if (wasOpen) { return; }
+
+                if (emojiPicker.dataset.loaded !== '1') {
+                    if (typeof EmojiMart === 'undefined') {
+                        window.showToastMessage('error', 'Emoji library is connecting, please wait a second...');
+                        return;
+                    }
+
+                    var picker = new EmojiMart.Picker({
+                        set: 'google',
+                        theme: 'auto',
+                        navPosition: 'bottom',
+                        previewPosition: 'none',
+                        maxFrequentRows: 1,
+                        onEmojiSelect: function (emoji) {
+                            var character = emoji.native || '';
+                            if (!character) { return; }
+
+                            var start = typeof composer.selectionStart === 'number'
+                                ? composer.selectionStart
+                                : composer.value.length;
+                            var end = typeof composer.selectionEnd === 'number'
+                                ? composer.selectionEnd
+                                : start;
+                            composer.value = composer.value.slice(0, start) + character + composer.value.slice(end);
+                            composer.setSelectionRange(start + character.length, start + character.length);
+                            composer.focus();
+                            composer.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    });
+                    picker.style.width = '100%';
+                    picker.style.height = '100%';
+                    emojiPicker.appendChild(picker);
+                    emojiPicker.dataset.loaded = '1';
+                }
+
+                emojiPicker.hidden = false;
+                return;
+            }
+
+            var openEmojiPicker = document.querySelector('[data-comment-emoji-picker]:not([hidden])');
+            if (openEmojiPicker && !openEmojiPicker.contains(e.target)) {
+                openEmojiPicker.hidden = true;
+            }
+
             var openPicker = document.querySelector('.tc-comment__reaction-picker:not([hidden])');
+            var openPickerToggle = openPicker &&
+                openPicker.closest('.tc-comment__reaction-wrap').querySelector('[data-comment-react-toggle]');
             if (openPicker &&
-                !e.target.closest('.tc-comment__reaction-picker') &&
-                !e.target.closest('[data-comment-react-toggle]')) {
-                openPicker.hidden = true;
-                var openPickerButton = openPicker.parentNode.querySelector('[data-comment-react-toggle]');
-                if (openPickerButton) { openPickerButton.setAttribute('aria-expanded', 'false'); }
-            }
-
-            var emojiButton = e.target.closest('[data-comment-emoji]');
-            if (emojiButton) {
-                var emojiForm = emojiButton.closest('[data-comment-form]');
-                var composer = emojiForm
-                    ? emojiForm.querySelector('input[name="content"]')
-                    : emojiButton.closest('[data-comments-box]').querySelector('[data-comment-form] input');
-                var start = composer.selectionStart;
-                var end = composer.selectionEnd;
-                composer.value = composer.value.slice(0, start) + emojiButton.dataset.commentEmoji + composer.value.slice(end);
-                composer.focus();
-                composer.setSelectionRange(start + emojiButton.dataset.commentEmoji.length, start + emojiButton.dataset.commentEmoji.length);
-                return;
-            }
-
-            var cancelButton = e.target.closest('[data-comment-cancel]');
-            if (cancelButton) {
-                closeComposer(cancelButton.closest('[data-comment-form]'));
-                return;
+                !openPicker.contains(e.target) &&
+                !(openPickerToggle && openPickerToggle.contains(e.target))) {
+                hideCommentReactionPicker(openPickerToggle);
             }
 
             var loadMoreButton = e.target.closest('[data-comments-load-more]');
@@ -1524,8 +1647,8 @@
                     closeComposer(activeComposer.form);
                 }
                 repliesButton.textContent = replies.hidden
-                    ? 'View replies'
-                    : 'Hide replies';
+                    ? 'View all (' + repliesButton.dataset.replyCount + ')'
+                    : 'Hide all (' + repliesButton.dataset.replyCount + ')';
                 repliesButton.setAttribute('aria-expanded', replies.hidden ? 'false' : 'true');
                 return;
             }
@@ -1539,12 +1662,14 @@
 
             var reactToggle = e.target.closest('[data-comment-react-toggle]');
             if (reactToggle) {
-                var reactionPicker = reactToggle.parentNode.querySelector('.tc-comment__reaction-picker');
-                document.querySelectorAll('.tc-comment__reaction-picker').forEach(function (picker) {
-                    if (picker !== reactionPicker) { picker.hidden = true; }
-                });
-                reactionPicker.hidden = !reactionPicker.hidden;
-                reactToggle.setAttribute('aria-expanded', reactionPicker.hidden ? 'false' : 'true');
+                hideCommentReactionPicker(reactToggle);
+                var postForToggle = reactToggle.closest('.feed-post');
+                var currentReaction = reactToggle.dataset.userReaction;
+                sendReaction(
+                    postForToggle,
+                    reactToggle.dataset.commentReactToggle,
+                    currentReaction ? 'remove' : 'like'
+                );
                 return;
             }
 
@@ -1553,7 +1678,17 @@
                 var postForReaction = reactionButton.closest('.feed-post');
                 var commentId = reactionButton.dataset.commentId;
                 var reactionType = reactionButton.getAttribute('data-comment-reaction');
+                var reactToggle = reactionButton.closest('.tc-comment__reaction-wrap')
+                    .querySelector('[data-comment-react-toggle]');
+                hideCommentReactionPicker(reactToggle);
+                commentReactionLongPressToggle = null;
                 sendReaction(postForReaction, commentId, reactionType);
+                return;
+            }
+
+            var editCancelButton = e.target.closest('[data-comment-edit-cancel]');
+            if (editCancelButton) {
+                closeCommentEditor(editCancelButton.closest('[data-comment-edit-form]'));
                 return;
             }
 
@@ -1562,30 +1697,80 @@
                 var editComment = editButton.closest('.tc-comment');
                 var editPost = editButton.closest('.feed-post');
                 var editUrl = editPost.dataset.commentActionUrl.replace('__COMMENT_ID__', editButton.dataset.commentEdit);
-                Swal.fire({
-                    title: 'Edit comment',
-                    input: 'textarea',
-                    inputValue: editComment.querySelector('.tc-comment__bubble p').textContent,
-                    inputAttributes: {
-                        maxlength: 1000,
-                        'aria-label': 'Comment text'
-                    },
-                    showCancelButton: true,
-                    confirmButtonText: 'Save changes',
-                    cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#3085d6',
-                    reverseButtons: true,
-                    inputValidator: function (value) {
-                        if (!value || !value.trim()) { return 'Please write a comment.'; }
-                        if (value.length > 1000) { return 'Comments can be up to 1000 characters.'; }
-                    }
-                }).then(function (result) {
-                    if (!result.isConfirmed) { return; }
+                var existingEditor = document.querySelector('[data-comment-edit-form]');
+                if (existingEditor) { closeCommentEditor(existingEditor); }
 
-                    commentRequest(editUrl, 'PATCH', { content: result.value })
-                        .then(function () { return loadComments(editPost); })
+                var commentText = editComment.querySelector('.tc-comment__bubble p');
+                var commentBubble = editComment.querySelector('.tc-comment__bubble');
+                var commentActions = editComment.querySelector('.tc-comment__actions');
+                var commentTime = editComment.querySelector('.tc-comment__time');
+                if (!commentText || !commentBubble) { return; }
+
+                if (activeComposer && editComment.contains(activeComposer.form)) {
+                    closeComposer(activeComposer.form);
+                }
+
+                var editForm = document.createElement('form');
+                editForm.className = 'tc-comment-edit-form';
+                editForm.dataset.commentEditForm = '';
+                editForm.innerHTML =
+                    '<div class="tc-comment-edit-input-wrap">' +
+                        '<div class="tc-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
+                        '<textarea name="content" data-comment-content rows="1" aria-label="Edit comment text" required></textarea>' +
+                        '<button type="button" class="tc-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
+                    '</div>' +
+                    '<div class="tc-comment-edit-footer">' +
+                        '<div class="tc-comment-edit-meta">' +
+                            '<small class="tc-comment-edit-error" data-comment-edit-error hidden></small>' +
+                        '</div>' +
+                        '<div class="tc-comment-edit-actions">' +
+                            '<button type="button" class="tc-comment-edit-cancel" data-comment-edit-cancel>Cancel</button>' +
+                            '<button type="submit" class="tc-comment-edit-save">Save changes</button>' +
+                        '</div>' +
+                    '</div>';
+
+                var textarea = editForm.querySelector('textarea[name="content"]');
+                var error = editForm.querySelector('[data-comment-edit-error]');
+                var saveButton = editForm.querySelector('.tc-comment-edit-save');
+                textarea.value = commentText.textContent;
+                commentText.hidden = true;
+                if (commentTime) { commentTime.hidden = true; }
+                if (commentActions) { commentActions.hidden = true; }
+                commentBubble.insertAdjacentElement('afterend', editForm);
+                updateCommentComposer(textarea);
+                autoResizeTextarea(textarea, 180);
+                textarea.focus();
+                textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+
+                editForm.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    var content = textarea.value.trim();
+                    var contentLength = Array.from(textarea.value).length;
+                    if (!content) {
+                        error.textContent = 'Please write a comment.';
+                        error.hidden = false;
+                        return;
+                    }
+                    if (contentLength > commentMaxLength) {
+                        updateCommentComposer(textarea);
+                        return;
+                    }
+
+                    saveButton.disabled = true;
+                    commentRequest(editUrl, 'PATCH', { content: content })
+                        .then(function () {
+                            commentText.textContent = content;
+                            closeCommentEditor(editForm);
+                            return loadComments(editPost);
+                        })
                         .catch(function (err) {
-                            if (err.message !== 'auth') { window.showToastMessage('error', err.message); }
+                            if (err.message !== 'auth') {
+                                error.textContent = err.message;
+                                error.hidden = false;
+                            }
+                        })
+                        .finally(function () {
+                            if (saveButton.isConnected) { updateCommentComposer(textarea); }
                         });
                 });
                 return;
@@ -1635,6 +1820,20 @@
             if (!post) { return; }
 
             switch (btn.dataset.action) {
+                case 'show-comments': {
+                    var commentsBox = post.querySelector('.tc-post__comments');
+                    if (commentsBox) {
+                        commentsBox.hidden = !commentsBox.hidden;
+                        if (commentsBox.hidden) {
+                            if (activeComposer && activeComposer.post === post) {
+                                closeComposer(activeComposer.form);
+                            }
+                        } else if (commentsBox.dataset.loaded !== '1') {
+                            loadComments(post);
+                        }
+                    }
+                    break;
+                }
                 case 'comment': {
                     var box = post.querySelector('.tc-post__comments');
                     if (box) {
@@ -1664,6 +1863,97 @@
             }
         });
 
+        document.body.addEventListener('mouseover', function (e) {
+            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
+            if (!toggle) { return; }
+
+            clearTimeout(commentReactionCloseTimer);
+            if (!toggle.contains(e.target) || toggle.contains(e.relatedTarget)) { return; }
+
+            clearTimeout(commentReactionOpenTimer);
+            commentReactionOpenTimer = setTimeout(function () {
+                showCommentReactionPicker(toggle);
+            }, 320);
+        });
+
+        document.body.addEventListener('mouseout', function (e) {
+            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
+            if (!toggle || wrap.contains(e.relatedTarget)) { return; }
+
+            clearTimeout(commentReactionOpenTimer);
+            clearTimeout(commentReactionCloseTimer);
+            commentReactionCloseTimer = setTimeout(function () {
+                hideCommentReactionPicker(toggle);
+            }, 280);
+        });
+
+        document.body.addEventListener('focusin', function (e) {
+            var toggle = e.target.closest('[data-comment-react-toggle]');
+            if (toggle) { showCommentReactionPicker(toggle); }
+        });
+
+        document.body.addEventListener('focusout', function (e) {
+            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
+            if (!toggle || wrap.contains(e.relatedTarget)) { return; }
+            hideCommentReactionPicker(toggle);
+        });
+
+        document.body.addEventListener('touchstart', function (e) {
+            var toggle = e.target.closest('[data-comment-react-toggle]');
+            if (!toggle) { return; }
+
+            var touch = e.touches[0];
+            if (!touch) { return; }
+
+            clearTimeout(commentReactionLongPressTimer);
+            commentReactionTouchStart = { x: touch.clientX, y: touch.clientY };
+            commentReactionLongPressTimer = setTimeout(function () {
+                commentReactionLongPressTimer = null;
+                commentReactionLongPressToggle = toggle;
+                showCommentReactionPicker(toggle);
+            }, 380);
+        }, { passive: true });
+
+        document.body.addEventListener('touchmove', function (e) {
+            if (!commentReactionLongPressTimer || !commentReactionTouchStart) { return; }
+
+            var touch = e.touches[0];
+            if (!touch) { return; }
+
+            if (
+                Math.abs(touch.clientX - commentReactionTouchStart.x) > 10 ||
+                Math.abs(touch.clientY - commentReactionTouchStart.y) > 10
+            ) {
+                clearTimeout(commentReactionLongPressTimer);
+                commentReactionLongPressTimer = null;
+                commentReactionTouchStart = null;
+            }
+        }, { passive: true });
+
+        document.body.addEventListener('touchend', function () {
+            clearTimeout(commentReactionLongPressTimer);
+            commentReactionLongPressTimer = null;
+            commentReactionTouchStart = null;
+        }, { passive: true });
+        document.body.addEventListener('touchcancel', function () {
+            clearTimeout(commentReactionLongPressTimer);
+            commentReactionLongPressTimer = null;
+            commentReactionTouchStart = null;
+        }, { passive: true });
+
+        document.body.addEventListener('input', function (e) {
+            var input = e.target.closest('[data-comment-content]');
+            if (input) {
+                updateCommentComposer(input);
+                if (input.matches('[data-comment-edit-form] textarea')) {
+                    autoResizeTextarea(input, 180);
+                }
+            }
+        });
+
         document.body.addEventListener('submit', function (e) {
             var form = e.target.closest('[data-comment-form]');
             if (!form) { return; }
@@ -1671,10 +1961,15 @@
             e.preventDefault();
             var post = form.closest('.feed-post');
             var input = form.querySelector('input[name="content"]');
-            var error = post.querySelector('[data-comment-error]');
+            var error = commentFormError(form);
             var submitButton = form.querySelector('button[type="submit"]');
             var content = input.value.trim();
+            var contentLength = Array.from(input.value).length;
             if (!content) { return; }
+            if (contentLength > commentMaxLength) {
+                updateCommentComposer(input);
+                return;
+            }
 
             if (!activeComposer || activeComposer.form !== form) {
                 openComposer(post, form);
@@ -1695,7 +1990,7 @@
                     error.hidden = false;
                 }
             }).finally(function () {
-                submitButton.disabled = false;
+                updateCommentComposer(input);
             });
         });
     }
@@ -2406,7 +2701,7 @@
                 if (comments) mediaDetails.appendChild(comments);
 
                 mediaDetails.setAttribute('data-post-id', currentPostId);
-                ['data-update-url', 'data-delete-url', 'data-privacy', 'data-like-url', 'data-likes-data-url', 'data-user-reaction', 'data-reaction-counts'].forEach(function (attr) {
+                ['data-update-url', 'data-delete-url', 'data-privacy', 'data-like-url', 'data-likes-data-url', 'data-comments-url', 'data-comment-store-url', 'data-comment-action-url', 'data-comment-reactions-url', 'data-user-reaction', 'data-reaction-counts'].forEach(function (attr) {
                     if (postNode.hasAttribute(attr)) {
                         mediaDetails.setAttribute(attr, postNode.getAttribute(attr));
                     }
@@ -2896,6 +3191,17 @@
                 return;
             }
 
+            var commentReactionCount = e.target.closest('[data-comment-reaction-count]');
+            if (commentReactionCount) {
+                e.preventDefault();
+                var commentPost = commentReactionCount.closest('[data-post-id]');
+                var reactionDataUrl = commentReactionCount.dataset.commentReactionsUrl;
+                if (commentPost && reactionDataUrl) {
+                    openLikesListModal(commentPost, reactionDataUrl);
+                }
+                return;
+            }
+
             if (dock.classList.contains('is-visible') && !e.target.closest('#global-reaction-dock')) {
                 hideDock();
             }
@@ -2949,11 +3255,11 @@
             }).join('');
         }
 
-        function openLikesListModal(postEl) {
+        function openLikesListModal(postEl, reactionDataUrl) {
             if (!likesModalEl || !likesTabsEl || !likesBodyEl) return;
 
             var postId = postEl.getAttribute('data-post-id') || postEl.dataset.postId;
-            var dataUrl = postEl.getAttribute('data-likes-data-url');
+            var dataUrl = reactionDataUrl || postEl.getAttribute('data-likes-data-url');
             if (!dataUrl || dataUrl === 'undefined') {
                 var orig = document.getElementById('post-' + postId);
                 if (orig) dataUrl = orig.getAttribute('data-likes-data-url');

@@ -1278,6 +1278,48 @@ input[type="password"]::-ms-clear {
   background-color: var(--bs-body-bg);
 }
 
+.post-media-modal #feedMediaSidebar {
+  min-height: 0;
+}
+
+.post-media-modal #feedMediaDetails {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.post-media-modal #feedMediaDetails > .tc-post__head,
+.post-media-modal #feedMediaDetails > .tc-post__body,
+.post-media-modal #feedMediaDetails > .tc-post__stats,
+.post-media-modal #feedMediaDetails > .tc-post__actions {
+  flex: 0 0 auto;
+}
+
+.post-media-modal #feedMediaDetails > .tc-post__comments:not([hidden]) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.post-media-modal #feedMediaDetails .tc-comments-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.post-media-modal #feedMediaDetails .tc-comment-form,
+.post-media-modal #feedMediaDetails [data-comment-error] {
+  flex: 0 0 auto;
+}
+
 .media-stage {
   position: relative;
   display: flex;
@@ -1321,6 +1363,36 @@ input[type="password"]::-ms-clear {
 
 .media-prev-btn { left: 15px; }
 .media-next-btn { right: 15px; }
+
+@media (max-width: 991.98px) {
+  .post-media-modal .modal-content {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .post-media-modal .modal-content > .row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .post-media-modal .media-stage {
+    flex: 0 0 42%;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .post-media-modal #feedMediaSidebar {
+    flex: 1 1 0;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+    border: 0 !important;
+    border-top: 1px solid var(--tc-border) !important;
+  }
+}
 
 /* ---------- 2.11 Post card ---------- */
 .feed-post { margin-bottom: 16px; overflow: hidden; }
@@ -1466,6 +1538,15 @@ input[type="password"]::-ms-clear {
 
 .tc-post__stats .fa-heart { color: #ef4444; }
 
+.tc-comment-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .tc-post__actions {
   display: flex;
   gap: 4px;
@@ -1498,17 +1579,14 @@ input[type="password"]::-ms-clear {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   padding: 8px 16px 14px;
   border-top: 1px solid var(--tc-border);
 }
 
 .tc-comments-list {
-  max-height: min(60vh, 480px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-width: 0;
   padding-right: 4px;
-  scroll-behavior: smooth;
 }
 
 .tc-comments-load-more-wrap {
@@ -1595,11 +1673,13 @@ input[type="password"]::-ms-clear {
 .tc-comment__react-toggle:hover { color: var(--tc-primary); }
 .tc-comment__react-toggle.is-reacted { color: var(--tc-primary); }
 .tc-comment__reaction-wrap { position: relative; display: inline-flex; }
-.tc-comment__reaction-count { font-size: .72rem; }
+.tc-comment__actions .tc-comment__reaction-count { font-size: .72rem; cursor: pointer; }
+.tc-comment__actions .tc-comment__reaction-count:hover { color: var(--tc-primary); text-decoration: underline; }
 .tc-comment__reaction-picker {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 6px);
+  top: auto;
+  bottom: 100%;
   left: 0;
   display: flex;
   gap: 4px;
@@ -1611,8 +1691,7 @@ input[type="password"]::-ms-clear {
   box-shadow: 0 4px 16px rgba(0, 0, 0, .16);
 }
 .tc-comment__reaction-picker[hidden] { display: none; }
-.tc-comment__reaction-picker button,
-.tc-comment-emojis button {
+.tc-comment__reaction-picker button {
   flex: 0 0 30px;
   width: 30px;
   height: 30px;
@@ -1622,8 +1701,7 @@ input[type="password"]::-ms-clear {
   background: transparent;
   font-size: 1rem;
 }
-.tc-comment__reaction-picker button:hover,
-.tc-comment-emojis button:hover { background: var(--tc-surface-2); }
+.tc-comment__reaction-picker button:hover { background: var(--tc-surface-2); }
 .tc-comment__action--delete { color: #dc3545 !important; }
 .tc-comment__action--delete:hover { color: #b02a37 !important; }
 .tc-comment__replies { min-width: 0; margin: 6px 0 0; }
@@ -1642,12 +1720,27 @@ input[type="password"]::-ms-clear {
 .tc-comment-error { display: block; margin-top: 6px; color: #dc3545; }
 
 .tc-comment-form {
+  position: relative;
   min-width: 0;
   margin-top: 10px;
   padding: 6px 8px;
   border-radius: 16px;
   background: var(--tc-surface-2);
 }
+
+.tc-comment-emoji-picker {
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(350px, calc(100vw - 32px));
+  height: min(420px, 60vh);
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .16);
+}
+.tc-comment-emoji-picker[hidden] { display: none; }
+.tc-comment-emoji-picker em-emoji-picker { display: block; width: 100%; height: 100%; }
 
 .tc-comment-form__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
@@ -1672,23 +1765,84 @@ input[type="password"]::-ms-clear {
   background: none;
   color: var(--tc-primary);
 }
-.tc-comment-form button.tc-comment-cancel { color: var(--tc-muted); }
-.tc-comment-form button.tc-comment-cancel:hover { color: var(--tc-text); }
+.tc-comment-form button:disabled { cursor: not-allowed; opacity: .55; }
+.tc-comment-form button.tc-comment-emoji-toggle { color: var(--tc-muted); }
+.tc-comment-form button.tc-comment-emoji-toggle:hover { color: var(--tc-primary); }
 
-.tc-comment-emojis { display: flex; flex-wrap: nowrap; gap: 2px; max-width: 100%; overflow-x: auto; }
-.tc-comment-emojis button { font-size: .95rem; }
+.tc-comment-edit-form {
+  position: relative;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--tc-border);
+  border-radius: 14px;
+  background: var(--tc-surface);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .08);
+}
+.tc-comment-edit-input-wrap { position: relative; }
+.tc-comment-edit-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  max-height: 180px;
+  padding: 10px 42px 10px 12px;
+  border: 1px solid var(--tc-border);
+  border-radius: 10px;
+  background: var(--tc-surface-2);
+  color: var(--tc-text);
+  font: inherit;
+  overflow-y: hidden;
+  resize: none;
+}
+.tc-comment-edit-form textarea:focus {
+  border-color: var(--tc-primary);
+  outline: 2px solid rgba(13, 110, 253, .18);
+}
+.tc-comment-edit-form button.tc-comment-emoji-toggle {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tc-muted);
+}
+.tc-comment-edit-form button.tc-comment-emoji-toggle:hover { color: var(--tc-primary); }
+.tc-comment-edit-footer,
+.tc-comment-edit-meta,
+.tc-comment-edit-actions { display: flex; align-items: center; }
+.tc-comment-edit-footer { justify-content: space-between; gap: 12px; margin-top: 8px; }
+.tc-comment-edit-meta { min-width: 0; flex: 1; }
+.tc-comment-edit-error { color: #dc3545; overflow-wrap: anywhere; }
+.tc-comment-edit-actions { flex: 0 0 auto; gap: 8px; }
+.tc-comment-edit-actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 600;
+}
+.tc-comment-edit-cancel { background: var(--tc-surface-2); color: var(--tc-muted); }
+.tc-comment-edit-cancel:hover { color: var(--tc-text); }
+.tc-comment-edit-save { background: var(--tc-primary); color: #fff; }
+.tc-comment-edit-save:disabled { cursor: not-allowed; opacity: .55; }
+
 .tc-comment__reply-form.tc-comment-form { margin: 6px 0 8px; }
-.tc-comment__reply-form .tc-comment-emojis { margin-bottom: 4px; }
 
 @media (max-width: 575.98px) {
   .tc-post__comments { padding-right: 10px; padding-left: 10px; }
   .tc-comment__row { gap: 6px; }
   .tc-comment__bubble { padding: 7px 9px; font-size: .82rem; }
+  .tc-comment-edit-footer { align-items: stretch; flex-direction: column; gap: 8px; }
+  .tc-comment-edit-meta { align-items: flex-start; }
+  .tc-comment-edit-actions { justify-content: flex-end; }
+  .tc-comment-edit-actions button { min-height: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tc-comment--new { animation: none; }
-  .tc-comments-list { scroll-behavior: auto; }
 }
 
 /* ---------- 2.12 Loading skeleton + feed message ---------- */
