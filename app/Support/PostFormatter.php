@@ -66,20 +66,38 @@ class PostFormatter
         ],  $user->id);
     }
 
-    public static function linkifyCaption(string $rawText): string{
+    // public static function linkifyCaption(string $rawText): string{
         
-        $linked = preg_replace_callback( '/(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/i',
-            function (array $matches): string {
-                 $url  = $matches[1];
-                $href = stripos($url, 'http') !== 0 ? 'https://' . $url : $url;
-                return '<a href="' . $href . '" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none">' . $url . '</a>';
+    //     $linked = preg_replace_callback( '/(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/i',
+    //         function (array $matches): string {
+    //              $url  = $matches[1];
+    //             $href = stripos($url, 'http') !== 0 ? 'https://' . $url : $url;
+    //             return '<a href="' . $href . '" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none">' . $url . '</a>';
                 
+    //         },
+    //         e($rawText)
+    //     );
+
+    //     return nl2br($linked);
+        
+    // }
+
+    public static function linkifyCaption(?string $rawText): string
+    {
+        $normalized  = str_replace(["\r\n", "\r"], "\n", (string) $rawText);
+        $escapedText = e($normalized);
+
+        $linkedText = preg_replace_callback(
+            '/(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/i',
+            function ($matches) {
+                $url  = $matches[1];
+                $href = strpos($url, 'http') !== 0 ? 'https://' . $url : $url;
+                return '<a href="' . $href . '" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none">' . $url . '</a>';
             },
-            e($rawText)
+            $escapedText
         );
 
-        return nl2br($linked);
-        
+        return str_replace("\n", '<br>', $linkedText);
     }
 
     private static function buildPayload(array $data, ?int $viewerId): array

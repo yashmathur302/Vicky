@@ -25,7 +25,7 @@ public function store(Request $request)
     
     $validator = Validator::make($request->all(), [
         
-        'content'=> 'nullable|string|max:5000|required_without:media',
+        'content'=> 'nullable|string|max:3000|required_without:media',
         'media' =>  'nullable|array|max:6|required_without:content',
         'media.*'=>'file|mimes:jpeg,jpg,png,webp,gif,mp4,webm,pdf|max:51200',
         'privacy'=>  'required|in:public,friends,private',
@@ -168,7 +168,7 @@ public function update(Request $request, $id)
     
 
 $validator = Validator::make($request->all(), [
-    'content'=>'nullable|string|max:5000',
+    'content'=>'nullable|string|max:3000',
     'privacy' => 'sometimes|required|in:public,friends,private',
 ]);
 

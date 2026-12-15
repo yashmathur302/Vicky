@@ -85,6 +85,8 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
 
     Route::post('/comments/{commentId}/reactions', [CommentController::class, 'react'])
         ->name('post.comments.react');
+    Route::get('/comments/{commentId}/reactions', [CommentController::class, 'reactions'])
+        ->name('post.comments.reactions');
 });
 
 

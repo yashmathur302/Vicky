@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Models\CommentReaction;
+use App\Models\Follower;
 use App\Models\Post;
 use App\Models\PostComment;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class CommentController extends Controller
     public function store(Request $request, $postId)
     {
         $data = $request->validate([
-            'content' => 'required|string|max:1000',
+            'content' => 'required|string|max:500',
             'parent_id' => 'nullable|integer',
         ]);
 
@@ -93,7 +94,70 @@ class CommentController extends Controller
         return response()->json(['comments' => $parent['replies'] ?? []]);
     }
 
- 
+    public function update(Request $request, $commentId)
+    {
+        $data = $request->validate([
+            'content' => 'required|string|max:500',
+        ]);
+
+        $comment = $this->findComment($commentId);
+        $this->visiblePost($comment->post_id);
+        abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
+
+        $comment->content = trim($data['content']);
+        $comment->save();
+
+        return response()->json(['message' => 'Comment updated.']);
+    }
+
+    public function destroy($commentId)
+    {
+        $comment = $this->findComment($commentId);
+        $post = $this->visiblePost($comment->post_id);
+        abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
+
+        $deletedCount = DB::transaction(function () use ($comment, $post) {
+            $lockedPost = Post::whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $comments = PostComment::where('post_id', $lockedPost->id)
+                ->get(['id', 'parent_id', 'deleted_at']);
+            $activeIds = $comments->filter(function ($item) {
+                return $item->deleted_at === null;
+            })->pluck('id')->map(function ($id) {
+                return (int) $id;
+            })->all();
+            $ids = [(int) $comment->id];
+            $parents = $ids;
+
+            while ($parents) {
+                $children = $comments->whereIn('parent_id', $parents)->pluck('id')
+                    ->map(function ($id) {
+                        return (int) $id;
+                    })
+                    ->all();
+                $ids = array_merge($ids, $children);
+                $parents = $children;
+            }
+
+            $ids = array_values(array_unique($ids));
+            $activeDeletedCount = count(array_intersect($ids, $activeIds));
+            DB::table('comment_reactions')->whereIn('comment_id', $ids)->delete();
+            PostComment::whereIn('id', $ids)->delete();
+
+            $lockedPost->comments_count = max(
+                0,
+                (int) $lockedPost->comments_count - $activeDeletedCount
+            );
+            $lockedPost->save();
+
+            return count($ids);
+        });
+
+        return response()->json([
+            'message' => 'Comment deleted.',
+            'comments_count' => max(0, (int) $post->fresh()->comments_count),
+            'deleted_count' => $deletedCount,
+        ]);
+    }
 
     public function react(Request $request, $commentId)
     {
@@ -145,6 +209,55 @@ class CommentController extends Controller
         return response()->json([
             'reaction_counts' => $counts,
             'user_reaction' => $data['reaction'] === 'remove' ? null : $data['reaction'],
+        ]);
+    }
+
+    public function reactions($commentId)
+    {
+        $comment = $this->findComment($commentId);
+        $this->visiblePost($comment->post_id);
+        $userId = (int) auth()->id();
+
+        $reactions = CommentReaction::with('user')
+            ->where('comment_id', $comment->id)
+            ->whereHas('user', function ($query) {
+                $query->whereNull('deleted_at')
+                    ->where('is_banned', false);
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        $followingLookup = Follower::where('follower_id', $userId)
+            ->pluck('following_id')
+            ->flip()
+            ->all();
+
+        $counts = [];
+        $users = [];
+        foreach ($reactions as $reaction) {
+            if (!$reaction->user) { continue; }
+
+            $type = $reaction->reaction_type ?: 'like';
+            $counts[$type] = ($counts[$type] ?? 0) + 1;
+            $reactorId = (int) $reaction->user->id;
+            $users[] = [
+                'id' => $reactorId,
+                'name' => $reaction->user->name,
+                'username' => $reaction->user->username,
+                'avatar' => $reaction->user->avatar_url ?? asset('frontend/images/default-avatar.svg'),
+                'reaction' => $type,
+                'is_self' => $reactorId === $userId,
+                'is_following' => isset($followingLookup[$reactorId]),
+            ];
+        }
+
+        arsort($counts);
+
+        return response()->json([
+            'status' => 200,
+            'total' => count($users),
+            'counts' => $counts,
+            'users' => $users,
         ]);
     }
 

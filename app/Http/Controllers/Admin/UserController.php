@@ -388,6 +388,16 @@ class UserController extends Controller
                 PostLike::whereIn('post_id', $userPostIds)->delete();
 
                 if (Schema::hasTable('post_comments')) {
+                    if (Schema::hasTable('comment_reactions')) {
+                        $postCommentIds = DB::table('post_comments')
+                            ->whereIn('post_id', $userPostIds)
+                            ->select('id');
+
+                        DB::table('comment_reactions')
+                            ->whereIn('comment_id', $postCommentIds)
+                            ->delete();
+                    }
+
                     DB::table('post_comments')->whereIn('post_id', $userPostIds)->delete();
                 }
 
@@ -411,16 +421,46 @@ class UserController extends Controller
                 ]);
             }
 
-            // Dusre users ke posts par is user ke Comments delete karo + comments_count sync karo
+            // Dusre users ke posts par is user ke comments aur unke reply threads delete karo
             if (Schema::hasTable('post_comments')) {
-                $commentedPosts = DB::table('post_comments')
+                $commentIdsToDelete = DB::table('post_comments')
                     ->where('user_id', $user->id)
-                    ->select('post_id', DB::raw('COUNT(*) as total'))
-                    ->groupBy('post_id')
-                    ->pluck('total', 'post_id');
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
 
-                if ($commentedPosts->isNotEmpty()) {
-                    DB::table('post_comments')->where('user_id', $user->id)->delete();
+                $frontier = $commentIdsToDelete;
+                while ($frontier) {
+                    $children = DB::table('post_comments')
+                        ->whereIn('parent_id', $frontier)
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id)
+                        ->all();
+
+                    $newChildren = array_values(array_diff($children, $commentIdsToDelete));
+                    if (! $newChildren) {
+                        break;
+                    }
+
+                    $commentIdsToDelete = array_merge($commentIdsToDelete, $newChildren);
+                    $frontier = $newChildren;
+                }
+
+                if ($commentIdsToDelete) {
+                    $commentedPosts = DB::table('post_comments')
+                        ->whereIn('id', $commentIdsToDelete)
+                        ->whereNull('deleted_at')
+                        ->select('post_id', DB::raw('COUNT(*) as total'))
+                        ->groupBy('post_id')
+                        ->pluck('total', 'post_id');
+
+                    if (Schema::hasTable('comment_reactions')) {
+                        DB::table('comment_reactions')
+                            ->whereIn('comment_id', $commentIdsToDelete)
+                            ->delete();
+                    }
+
+                    DB::table('post_comments')->whereIn('id', $commentIdsToDelete)->delete();
 
                     foreach ($commentedPosts as $affectedPostId => $count) {
                         Post::where('id', $affectedPostId)->update([
@@ -428,6 +468,10 @@ class UserController extends Controller
                         ]);
                     }
                 }
+            }
+
+            if (Schema::hasTable('comment_reactions')) {
+                DB::table('comment_reactions')->where('user_id', $user->id)->delete();
             }
 
             // Dusre users ke posts par is user ke Shares delete karo + share_count sync karo

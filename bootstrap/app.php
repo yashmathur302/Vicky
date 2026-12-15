@@ -19,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         
-        // $middleware->append(\App\Http\Middleware\NormalizeLineEndings::class);
+        $middleware->append(\App\Http\Middleware\NormalizeLineEndings::class);
         $middleware->appendToGroup('web', SyncExpiredStates::class);
         $middleware->web(prepend: \App\Http\Middleware\SelectSessionCookie::class);
 
