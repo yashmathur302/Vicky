@@ -7,6 +7,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Mail\Mailables\Envelope;
+use App\Models\Report;
+use App\Support\ReportLink;
 
 
 class FrontendAccountLockedMail extends Mailable        
@@ -23,7 +25,7 @@ class FrontendAccountLockedMail extends Mailable
         $this->user = $user;
          $this->lockDuration = $this->formatLockDuration($lockDurationSeconds);
         $this->resetUrl = $resetUrl;
-        $this->reportUrl = $reportUrl;
+        $this->reportUrl = $reportUrl ?? ReportLink::forEmail($user, Report::CONTEXT_ACCOUNT_LOCKED);
     }
 
     public function envelope(): Envelope

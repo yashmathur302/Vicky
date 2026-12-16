@@ -18,8 +18,10 @@
     </div>
 
     <section class="auth-card">
-        <h1 class="auth-heading">Report Request</h1> 
-        <p class="auth-subtitle">Did not request a password reset? Describe what happened and our team will investigate.</p>
+        <h4>{{ $contextMeta['heading'] ?? 'Report Unauthorized Activity' }}</h4>
+        <p class="text-muted">{{ $contextMeta['description'] ?? '' }}</p>
+        {{-- <h1 class="auth-heading">Report Request</h1>  --}}
+        {{-- <p class="auth-subtitle">Did not request a password reset? Describe what happened and our team will investigate.</p> --}}
 
        @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show small" role="alert">
@@ -41,6 +43,9 @@
             
             <input  type="hidden" name="user_id" value="{{ $user->id }}">
              <input type="hidden" name="hash" value="{{ $hash }}">
+             <input type="hidden" name="source" value="{{ $source }}">
+            <input type="hidden" name="report_context" value="{{ $reportContext }}">
+            <input type="hidden" name="integrity_token" value="{{ $integrityToken }}">
 
             <div class="field-group">
                 

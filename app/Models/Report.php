@@ -9,11 +9,39 @@ class Report extends Model
 {
     use HasFactory;
 
+    public const SOURCE_EMAIL    = 'email';
+    public const SOURCE_FRONTEND = 'frontend';
+    public const STATUS_PENDING  = 'pending';
+
+    public const CONTEXT_PASSWORD_RESET_REQUEST = 'password_reset_request';
+    public const CONTEXT_PASSWORD_RESET_SUCCESS = 'password_reset_success';
+    public const CONTEXT_EMAIL_VERIFICATION     = 'email_verification';
+    public const CONTEXT_VERIFICATION_REMINDER  = 'verification_reminder';
+    public const CONTEXT_EMAIL_VERIFIED         = 'email_verified';
+    public const CONTEXT_ACCOUNT_BANNED         = 'account_banned';
+    public const CONTEXT_ACCOUNT_LOCKED         = 'account_locked';
+
+    public const ALLOWED_SOURCES = [
+        self::SOURCE_EMAIL,
+        self::SOURCE_FRONTEND,
+    ];
+
+    public const ALLOWED_EMAIL_CONTEXTS = [
+        self::CONTEXT_PASSWORD_RESET_REQUEST,
+        self::CONTEXT_PASSWORD_RESET_SUCCESS,
+        self::CONTEXT_EMAIL_VERIFICATION,
+        self::CONTEXT_VERIFICATION_REMINDER,
+        self::CONTEXT_EMAIL_VERIFIED,
+        self::CONTEXT_ACCOUNT_BANNED,
+    ];
+
     protected $table = 'reports';
 
     protected $fillable = [
         'reporter_user_id',
         'reported_user_id',
+        'source',
+        'report_context',
         'post_id',
         'comment_id',
         'reported_group_id',
