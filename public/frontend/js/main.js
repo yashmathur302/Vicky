@@ -1302,8 +1302,8 @@
             var actions = document.createElement('div');
             actions.className = 'tc-comment__actions';
             var reactionIcons = {
-                like: '👍', love: '❤️', haha: '😂',
-                wow: '😮', sad: '😢', angry: '😡'
+                like: 'Like', love: 'Love', haha: 'Haha',
+                wow: 'Wow', sad: 'Sad', angry: 'Angry'
             };
 
             var reactionWrap = document.createElement('span');
@@ -1321,10 +1321,27 @@
                 reactionTotal += Number(comment.reaction_counts[type]) || 0;
             });
 
-            if (comment.user_reaction && reactionIcons[comment.user_reaction]) {
-                reactToggle.textContent = reactionIcons[comment.user_reaction];
+            var topTypes = Object.keys(comment.reaction_counts || {})
+                .filter(function (type) {
+                    return (Number(comment.reaction_counts[type]) || 0) > 0 && reactionIcons[type];
+                })
+                .sort(function (a, b) {
+                    return (Number(comment.reaction_counts[b]) || 0) - (Number(comment.reaction_counts[a]) || 0);
+                })
+                .slice(0, 3);
+            var hasUserReaction = comment.user_reaction && reactionIcons[comment.user_reaction];
+
+            if (hasUserReaction) {
                 reactToggle.classList.add('is-reacted');
                 reactToggle.setAttribute('aria-label', 'Change your reaction');
+                if (topTypes.indexOf(comment.user_reaction) === -1) {
+                    reactToggle.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + comment.user_reaction + ' tc-fb-rx--comment"></span>';
+                } else {
+                    var activeHeartIcon = document.createElement('i');
+                    activeHeartIcon.className = 'far fa-heart';
+                    reactToggle.appendChild(activeHeartIcon);
+                    reactToggle.title = 'Your reaction: ' + reactionIcons[comment.user_reaction];
+                }
             } else {
                 var heartIcon = document.createElement('i');
                 heartIcon.className = 'far fa-heart';
@@ -1343,33 +1360,81 @@
                 reactionCount.dataset.commentReactionsUrl = reactionDataUrl
                     ? reactionDataUrl.replace('__COMMENT_ID__', comment.id)
                     : '';
-                reactionCount.textContent = reactionTotal;
+                var reactionStack = document.createElement('span');
+                reactionStack.className = 'tc-comment__reaction-stack';
+                topTypes.forEach(function (type) {
+                    var badge = document.createElement('span');
+                    badge.className = 'tc-comment__reaction-badge';
+                    badge.title = reactionIcons[type];
+                    badge.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + '"></span>';
+                    reactionStack.appendChild(badge);
+                });
+                var reactionNumber = document.createElement('span');
+                reactionNumber.className = 'tc-comment__reaction-number';
+                reactionNumber.textContent = reactionTotal;
+                reactionCount.appendChild(reactionStack);
+                reactionCount.appendChild(reactionNumber);
                 reactionCount.setAttribute('aria-label', 'View ' + reactionTotal + ' comment reactions');
-                reactionWrap.appendChild(reactionCount);
             }
 
             var picker = document.createElement('div');
             picker.className = 'tc-comment__reaction-picker';
             picker.hidden = true;
             Object.keys(reactionIcons).forEach(function (type) {
-                var button = addCommentButton(picker, reactionIcons[type], 'data-comment-reaction', type);
+                var button = addCommentButton(picker, '', 'data-comment-reaction', type);
                 button.dataset.commentId = comment.id;
                 button.setAttribute('aria-label', type);
+                button.title = reactionIcons[type];
+                button.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + ' tc-fb-rx--comment-picker"></span>';
             });
             reactionWrap.appendChild(picker);
             actions.appendChild(reactionWrap);
 
-            if (comment.is_owner) {
-                addCommentButton(actions, 'Edit', 'data-comment-edit', comment.id)
-                    .classList.add('tc-comment__action');
-                addCommentButton(actions, 'Delete', 'data-comment-delete', comment.id)
-                    .classList.add('tc-comment__action', 'tc-comment__action--delete');
-            }
             addCommentButton(actions, 'Reply', 'data-comment-reply', comment.id)
                 .classList.add('tc-comment__action');
+            var menuWrap = document.createElement('span');
+            menuWrap.className = 'tc-comment__menu-wrap';
+
+            var menuToggle = addCommentButton(menuWrap, '', 'data-comment-menu-toggle', '');
+            menuToggle.className = 'tc-comment__menu-toggle';
+            menuToggle.setAttribute('aria-label', 'Comment options');
+            menuToggle.setAttribute('aria-haspopup', 'true');
+            menuToggle.setAttribute('aria-expanded', 'false');
+            menuToggle.title = 'Comment options';
+            menuToggle.innerHTML = '<i class="fas fa-ellipsis"></i>';
+
+            var menu = document.createElement('div');
+            menu.className = 'tc-comment__menu';
+            menu.setAttribute('role', 'group');
+            menu.setAttribute('aria-label', 'Comment actions');
+            menu.hidden = true;
+
+            if (comment.is_owner) {
+                var editMenuItem = addCommentButton(menu, 'Edit', 'data-comment-edit', comment.id);
+                editMenuItem.className = 'tc-comment__menu-item';
+                editMenuItem.dataset.commentMenuItem = '';
+
+                var deleteMenuItem = addCommentButton(menu, 'Delete', 'data-comment-delete', comment.id);
+                deleteMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--delete';
+                deleteMenuItem.dataset.commentMenuItem = '';
+            } else {
+                var reportMenuItem = addCommentButton(menu, 'Report', 'data-comment-report', comment.id);
+                reportMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--report';
+                reportMenuItem.dataset.commentMenuItem = '';
+
+                var cancelMenuItem = addCommentButton(menu, 'Cancel', 'data-comment-menu-cancel', '');
+                cancelMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--cancel';
+                cancelMenuItem.dataset.commentMenuItem = '';
+            }
+            menuWrap.appendChild(menuToggle);
+            menuWrap.appendChild(menu);
+            actions.appendChild(menuWrap);
+            var repliesControls = null;
             if (commentReplies.length) {
+                repliesControls = document.createElement('div');
+                repliesControls.className = 'tc-comment__replies-controls';
                 var repliesToggle = addCommentButton(
-                    actions,
+                    repliesControls,
                     'View all (' + commentReplies.length + ')',
                     'data-replies-toggle',
                     comment.id
@@ -1378,7 +1443,13 @@
                 repliesToggle.dataset.replyCount = commentReplies.length;
                 repliesToggle.setAttribute('aria-expanded', 'false');
             }
+            if (reactionCount) {
+                actions.appendChild(reactionCount);
+            }
             content.appendChild(actions);
+            if (repliesControls) {
+                content.appendChild(repliesControls);
+            }
 
             var replyForm = document.createElement('form');
             replyForm.className = 'tc-comment__reply-form tc-comment-form';
@@ -1542,6 +1613,14 @@
             if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
         }
 
+        function closeCommentMenu(menu) {
+            if (!menu) { return; }
+            menu.hidden = true;
+            var wrap = menu.closest('.tc-comment__menu-wrap');
+            var toggle = wrap && wrap.querySelector('[data-comment-menu-toggle]');
+            if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
+        }
+
         // Post actions (event delegation)
         document.body.addEventListener('click', function (e) {
             var clickedReactionToggle = e.target.closest('[data-comment-react-toggle]');
@@ -1617,6 +1696,31 @@
                 !openPicker.contains(e.target) &&
                 !(openPickerToggle && openPickerToggle.contains(e.target))) {
                 hideCommentReactionPicker(openPickerToggle);
+            }
+
+            var commentMenuToggle = e.target.closest('[data-comment-menu-toggle]');
+            if (commentMenuToggle) {
+                var menuWrap = commentMenuToggle.closest('.tc-comment__menu-wrap');
+                var commentMenu = menuWrap && menuWrap.querySelector('.tc-comment__menu');
+                var shouldOpenMenu = commentMenu && commentMenu.hidden;
+                document.querySelectorAll('.tc-comment__menu:not([hidden])').forEach(closeCommentMenu);
+                if (shouldOpenMenu) {
+                    commentMenu.hidden = false;
+                    commentMenuToggle.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
+
+            document.querySelectorAll('.tc-comment__menu:not([hidden])').forEach(function (menu) {
+                if (!menu.contains(e.target) || e.target.closest('[data-comment-menu-item]')) {
+                    closeCommentMenu(menu);
+                }
+            });
+
+            var reportCommentButton = e.target.closest('[data-comment-report]');
+            if (reportCommentButton) {
+                window.showToastMessage('info', 'Comment reporting will be enabled in a future update.');
+                return;
             }
 
             var loadMoreButton = e.target.closest('[data-comments-load-more]');
@@ -1725,7 +1829,7 @@
                         '</div>' +
                         '<div class="tc-comment-edit-actions">' +
                             '<button type="button" class="tc-comment-edit-cancel" data-comment-edit-cancel>Cancel</button>' +
-                            '<button type="submit" class="tc-comment-edit-save">Save changes</button>' +
+                            '<button type="submit" class="tc-comment-edit-save">Save</button>' +
                         '</div>' +
                     '</div>';
 
@@ -1783,13 +1887,22 @@
                 var deleteNode = deleteButton.closest('.tc-comment');
 
                 Swal.fire({
-                    title: 'Delete this comment?',
-                    text: 'This will also delete its replies and reactions.',
-                    icon: 'warning',
+                    title: 'Delete comment?',
+                    text: 'Its replies and reactions will also be deleted.',
                     showCancelButton: true,
                     confirmButtonText: 'Delete comment',
                     cancelButtonText: 'Keep comment',
-                    confirmButtonColor: '#d33',
+                    buttonsStyling: false,
+                    width: '360px',
+                    padding: '1.1rem',
+                    customClass: {
+                        popup: 'tc-comment-delete-popup',
+                        title: 'tc-comment-delete-title',
+                        htmlContainer: 'tc-comment-delete-text',
+                        actions: 'tc-comment-delete-actions',
+                        confirmButton: 'tc-comment-delete-confirm',
+                        cancelButton: 'tc-comment-delete-cancel'
+                    },
                     reverseButtons: true,
                     focusCancel: true
                 }).then(function (result) {

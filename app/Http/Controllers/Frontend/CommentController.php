@@ -313,8 +313,12 @@ class CommentController extends Controller
 
         $buildTree = function ($parentId) use (&$buildTree, &$children, $reactionCounts, $myReactions) {
             $items = [];
+            $childComments = $children[$parentId] ?? [];
+            if ($parentId === 0) {
+                $childComments = array_reverse($childComments);
+            }
 
-            foreach ($children[$parentId] ?? [] as $comment) {
+            foreach ($childComments as $comment) {
                 $counts = [];
                 foreach ($reactionCounts->get($comment->id, collect()) as $reaction) {
                     $counts[$reaction->reaction_type] = (int) $reaction->total;
