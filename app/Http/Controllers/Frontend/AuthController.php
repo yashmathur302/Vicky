@@ -29,6 +29,8 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use App\Models\Report;
+use App\Support\ReportLink;
 
 class AuthController extends Controller
 {
@@ -215,21 +217,23 @@ class AuthController extends Controller
             ]);
 
             $reportUrl = null;
-            try {
-             $reportUrl = URL::temporarySignedRoute(
-                'account.report',
-                now()->addMinutes(5),
-                [
-                    'user' => $user->id,
-                    'hash' => sha1($user->email),
-                ]
-             );
-            } 
-            catch (\Throwable $routeError) {
-                Log::error('Report URL Generation Error: ' . $routeError->getMessage(), [ 'file' => $routeError->getFile(),
-                    'line' => $routeError->getLine(),
-                ]);
-            }
+            $reportUrl = ReportLink::forEmail($user, Report::CONTEXT_PASSWORD_RESET_REQUEST);
+            
+            // try {
+            //  $reportUrl = URL::temporarySignedRoute(
+            //     'account.report',
+            //     now()->addMinutes(5),
+            //     [
+            //         'user' => $user->id,
+            //         'hash' => sha1($user->email),
+            //     ]
+            //  );
+            // } 
+            // catch (\Throwable $routeError) {
+            //     Log::error('Report URL Generation Error: ' . $routeError->getMessage(), [ 'file' => $routeError->getFile(),
+            //         'line' => $routeError->getLine(),
+            //     ]);
+            // }
 
             try {
                 Mail::to($user->email)->send(
@@ -347,69 +351,114 @@ class AuthController extends Controller
 
     public function getReport(Request $request, $userId, $hash)
     {
+        $redirectRoute = Auth::guard('web')->check() ? 'home' : 'login';
+
         if (! $request->hasValidSignature()) {
-        if (Auth::check()) {
-            return redirect()->route('home')->with('error', 'The report link has expired. Please visit the security section to report this issue.');
+            $msg = Auth::guard('web')->check()
+                ? 'The report link has expired. Please visit the security section to report this issue.'
+                : 'The report link has expired or is invalid.';
+
+            return redirect()->route($redirectRoute)->with('error', $msg);
         }
 
-        return redirect()->route('login')->with('error', 'The report link has expired or is invalid.');
+        $user = User::find($userId);
+
+        if (! $user || ! hash_equals((string) $hash, ReportLink::emailHash($user))) {
+            return redirect()->route($redirectRoute)->with('error', 'Invalid report link parameters.');
         }
 
-        $user = User::findOrFail($userId);
+        $source  = (string) $request->query('source', Report::SOURCE_EMAIL);
+        $context = (string) $request->query('context', Report::CONTEXT_PASSWORD_RESET_REQUEST);
 
-        if (! hash_equals((string) $hash, sha1($user->email))) {
-            $targetRoute = Auth::check() ? 'home' : 'login';
-
-            return redirect()->route($targetRoute)->with('error', 'Invalid report link parameters.');
+        if (
+            ! in_array($source, Report::ALLOWED_SOURCES, true) ||
+            ! in_array($context, Report::ALLOWED_EMAIL_CONTEXTS, true)
+        ) {
+            return redirect()->route($redirectRoute)->with('error', 'Invalid report link parameters.');
         }
 
         return view('frontend.auth.report', [
-            'user'=> $user,
-            'hash'=> $hash,
+            'user'           => $user,
+            'hash'           => $hash,
+            'source'         => $source,
+            'reportContext'  => $context,
+            'integrityToken' => ReportLink::makeSubmissionToken((int) $user->id, (string) $hash, $source, $context),
+            'contextMeta'    => ReportLink::contextMeta($context),
         ]);
     }
 
     public function postReport(FrontendReportRequest $request)
     {
-        $user = User::findOrFail($request->user_id);
-        if (! hash_equals((string) $request->hash, sha1($user->email))) {
-            return response()->json(['message' => 'Unauthorized submission.'], 403);
-        }
-        $redirectUrl = Auth::check() ? route('home') : route('login');
+        $user = User::find($request->integer('user_id'));
 
-        $alreadyReported = DB::table('reports')->where('reporter_user_id', $user->id)
-        ->where('reported_user_id', $user->id)
-         ->where('status', 'pending')
-        ->where('created_at', '>=', now()->subHours(24))
-        ->exists();
+        if (! $user) {
+            return response()->json(['message' => 'Account not found or no longer active.'], 404);
+        }
+
+        $source  = (string) $request->input('source');
+        $context = (string) $request->input('report_context');
+        $hash    = (string) $request->input('hash');
+
+        if (
+            ! hash_equals(ReportLink::emailHash($user), $hash) ||
+            ! ReportLink::verifySubmissionToken((string) $request->input('integrity_token'), (int) $user->id, $hash, $source, $context)
+        ) {
+            return response()->json(['message' => 'Unauthorized or tampered submission.'], 403);
+        }
+
+        $redirectUrl = Auth::guard('web')->check() ? route('home') : route('login');
+
+        $alreadyReported = Report::where('reporter_user_id', $user->id)
+            ->where('source', $source)
+            ->where('report_context', $context)
+            ->where('status', Report::STATUS_PENDING)
+            ->where('created_at', '>=', now()->subHours(24))
+            ->exists();
 
         if ($alreadyReported) {
             return response()->json([
-            'message'  => 'Your report is already under review. Our security team will inspect it.',     'redirect' => $redirectUrl,
+                'message'  => 'Your report is already under review. Our security team will inspect it.',
+                'redirect' => $redirectUrl,
             ]);
         }
 
-        DB::table('reports')->insert([
-            'reporter_user_id' => $user->id,
-            'reported_user_id' => $user->id,
-            'reason'=> $request->description,
-            'status'=> 'pending',
-            'created_at'=> now(),
-            'updated_at'=>  now(),
-        ]);
+        try {
+            DB::transaction(function () use ($user, $source, $context, $request) {
+                Report::create([
+                    'reporter_user_id' => $user->id,
+                    'reported_user_id' => null,
+                    'source'           => $source,
+                    'report_context'   => $context,
+                    'reason'           => trim((string) $request->input('description')),
+                    'status'           => Report::STATUS_PENDING,
+                ]);
 
-        DB::table('password_reset_tokens')
-            ->where('email', blind_hash($this->normalizeEmail($user->email)))
-            ->delete();
+                if ($context === Report::CONTEXT_PASSWORD_RESET_REQUEST) {
+                    DB::table('password_reset_tokens')
+                        ->where('email', blind_hash($this->normalizeEmail($user->email)))
+                        ->delete();
 
-        PasswordResetHistory::where('user_id', $user->id)
-            ->where('status', PasswordResetHistory::STATUS_PENDING)
-            ->update(['status' => PasswordResetHistory::STATUS_EXPIRED]);
+                    PasswordResetHistory::where('user_id', $user->id)
+                        ->where('status', PasswordResetHistory::STATUS_PENDING)
+                        ->update(['status' => PasswordResetHistory::STATUS_EXPIRED]);
+                } elseif ($context === Report::CONTEXT_PASSWORD_RESET_SUCCESS) {
+                    $this->signOutEverywhere($user);
+                    $user->save();
+                }
+            });
 
-        return response()->json([
-            'message'  => 'Security alert reported successfully.',
-            'redirect' => $redirectUrl,
-        ]);
+            return response()->json([
+                'message'  => 'Security alert reported successfully.',
+                'redirect' => $redirectUrl,
+            ]);
+        } catch (\Throwable $e) {
+            SmartLog::throttledError('Report Submission Error: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'context' => $context,
+            ], 60);
+
+            return response()->json(['message' => 'Unable to submit your report right now. Please try again.'], 500);
+        }
     }
 
     private function createOrRestoreUser(FrontendRegisterRequest $request): User
