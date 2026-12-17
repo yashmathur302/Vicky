@@ -1,16 +1,15 @@
-<article class="app-card feed-post" id="post-{{ $post['id'] }}"
-         data-post-id="{{ $post['id'] }}"
-         data-like-url="{{ route('post.like') }}"
-         data-likes-data-url="{{ route('post.likes.data', ['id' => $post['id']]) }}"
-         data-comments-url="{{ route('post.comments.index', ['postId' => $post['id']]) }}"
-         data-comment-store-url="{{ route('post.comments.store', ['postId' => $post['id']]) }}"
-         data-comment-action-url="{{ route('post.comments.update', ['commentId' => '__COMMENT_ID__']) }}"
-         data-comment-reactions-url="{{ route('post.comments.reactions', ['commentId' => '__COMMENT_ID__']) }}"
-         data-delete-url="{{ route('post.destroy', $post['id']) }}"
-         data-update-url="{{ route('post.update', $post['id']) }}"
-         data-privacy="{{ $post['audience'] }}"
-         data-user-reaction="{{ $post['user_reaction'] }}"
-         data-reaction-counts='@json($post['reaction_counts'])'>
+<article  class="app-card feed-post" id="post-{{ $post['id'] }}" data-post-id="{{ $post['id'] }}"
+ data-like-url="{{ route('post.like') }}"
+ data-likes-data-url="{{ route('post.likes.data', ['id' => $post['id']]) }}"
+ data-comments-url="{{ route('post.comments.index', ['postId' => $post['id']]) }}"
+   data-comment-store-url="{{ route('post.comments.store', ['postId' => $post['id']]) }}"
+  data-comment-action-url="{{ route('post.comments.update', ['commentId' => '__COMMENT_ID__']) }}"
+ data-comment-reactions-url="{{ route('post.comments.reactions', ['commentId' => '__COMMENT_ID__']) }}"
+  data-delete-url="{{ route('post.destroy', $post['id']) }}"
+ data-update-url="{{ route('post.update', $post['id']) }}"
+ data-privacy="{{ $post['audience'] }}"
+  data-user-reaction="{{ $post['user_reaction'] }}"
+ data-reaction-counts='@json($post['reaction_counts'])'>
 
     <header class="tc-post__head">
         <img src="{{ $post['avatar'] }}" alt="{{ $post['author'] }}" class="user-avatar avatar-md" loading="lazy">
@@ -23,7 +22,15 @@
             @endif
 
             <div class="tc-post__meta d-flex align-items-center gap-1">
+                @if (!empty($post['time_iso']))
+                <time class="tc-post__time"
+                          datetime="{{ $post['time_iso'] }}"
+                          title="{{ $post['time_title'] }}"
+                          data-live-time>{{ $post['time'] }}</time>
+                @else
                 <span>{{ $post['time'] }}</span>
+                @endif
+                {{-- <span>{{ $post['time'] }}</span> --}}
                 <span class="text-muted">&middot;</span>
 
                 @if ($post['is_owner'])

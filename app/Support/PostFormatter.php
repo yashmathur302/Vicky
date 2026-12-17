@@ -20,7 +20,10 @@ class PostFormatter
             'author_id'=> $post->user_id,
             'author' => $post->user?->name ?? 'Unknown User',
             'avatar'  =>$post->user?->avatar_url,
-            'time'=> $post->created_at?->diffForHumans() ?? '',
+            // 'time'=> $post->created_at?->diffForHumans() ?? '',
+            'time'       => self::formatRelativeTime($post->created_at),
+            'time_iso'   => $post->created_at?->copy()->utc()->toIso8601ZuluString() ?? '',
+            'time_title' => $post->created_at?->format('d M Y, h:i A') ?? '',
             'is_edited'=> (bool) ($post->created_at && $post->updated_at && $post->updated_at->gt($post->created_at)),
             'audience'=> $post->privacy ?? 'public',
             'text' =>$post->caption ?? '',
@@ -43,12 +46,16 @@ class PostFormatter
 
     public static function forCreated(Post $post, $user, array $media, ?array $document): array
     {
+        $createdAt = $post->created_at ?? now();
+
         return self::buildPayload([
             'id'=>$post->id,
             'author_id'=> $user->id,
             'author' => $user->name,
             'avatar'=> $user->avatar_url,
-            'time'=> 'Just now',
+             'time'       => 'Just now',
+            'time_iso'   => $createdAt->copy()->utc()->toIso8601ZuluString(),
+            'time_title' => $createdAt->format('d M Y, h:i A'),
             'is_edited'=>false,
             'audience'=>$post->privacy ?? 'public',
             'text' => $post->caption ?? '',
@@ -59,7 +66,7 @@ class PostFormatter
             'likes' => 0,
             'user_reaction'=> null,
             'top_reactions'=> [],
-            'reaction_counts'=> [],
+             'reaction_counts'=> [],
             'comments_count'=> 0,
             'shares'=> 0,
             'comments'=> [],
@@ -135,7 +142,9 @@ class PostFormatter
             'author_id'=> $data['author_id'],
              'author'=> $data['author'],
             'avatar'=> ! empty($data['avatar']) ? $data['avatar'] : asset('frontend/images/default-avatar.svg'),
-         'time'=> $data['time'],
+             'time'=> $data['time'],
+             'time_iso'   => $data['time_iso'] ?? '',
+            'time_title' => $data['time_title'] ?? '',
             'is_owner'=> $viewerId !== null && (int) $data['author_id'] === (int) $viewerId,
             'is_edited'=> (bool) ($data['is_edited'] ?? false),
             'audience' => $audience,
@@ -188,6 +197,32 @@ class PostFormatter
         }
 
         return [$mediaList, $docFile];
+    }
+
+    private static function formatRelativeTime($timestamp): string
+    {
+        if (! $timestamp) {
+            return '';
+        }
+
+        $diff = (int) $timestamp->diffInSeconds(now(), false);
+
+        if ($diff < 60) {
+            return 'Just now';
+        }
+        if ($diff < 3600) {
+            return intdiv($diff, 60) . 'm';
+        }
+        if ($diff < 86400) {
+            return intdiv($diff, 3600) . 'h';
+        }
+        if ($diff < 604800) {
+            return intdiv($diff, 86400) . 'd';
+        }
+
+        return $timestamp->year === now()->year
+            ? $timestamp->format('j M')
+            : $timestamp->format('j M Y');
     }
     
 }
