@@ -14,7 +14,7 @@ class VerificationReminderService
 {
     public function run(int $batchSize = 30): array
     {
-        // Lock taaki multiple requests ek sath same emails spam na karein
+        // lock for multiple attemts restriction
         $lock = Cache::lock('verification-reminders-running', 300);
         if (!$lock->get()) {
             return ['reminded' => 0, 'banned' => 0];

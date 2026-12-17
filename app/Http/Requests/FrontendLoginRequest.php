@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 class FrontendLoginRequest extends FormRequest
@@ -21,7 +20,7 @@ class FrontendLoginRequest extends FormRequest
         private const ATTEMPT_WINDOW_TIME = 600;// 10 minutes
          private const LOCK_LEVEL_TIME = 1200; // 20 minutes
         private const UNVERIFIED_BAN_TIME = 2;
-        private const REPORT_LINK_TIME = 2;
+        // private const REPORT_LINK_TIME = 2;
         
         private const LOCK_DURATIONS = [
          1=> 60, 2 => 120, 3 => 180, 4 => 240, 5 => 300,
@@ -35,8 +34,8 @@ class FrontendLoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'login_id'=> ['required', 'string'],
-            'password'=> ['required', 'string'],
+         'login_id'=> ['required', 'string'],
+        'password'=> ['required', 'string'],
         ];
     }
 
@@ -156,27 +155,36 @@ class FrontendLoginRequest extends FormRequest
 
     private function sendLockoutAlert(User $user, int $lockDuration): void
     {
-        $resetUrl = null;
-        $reportUrl = null;
         try {
-            $reportUrl = URL::temporarySignedRoute(
-                'account.report',
-                now()->addMinutes(self::REPORT_LINK_TIME),
-                [
-                    'user' => $user->id,
-                    'hash' => sha1($user->email),
-                ]
-            );
-        } catch (\Throwable $routeError) {
-            Log::error('Lock Report URL Generation Error: ' . $routeError->getMessage());
-        }
-
-        try {
-            Mail::to($user->email)->send(
-                new FrontendAccountLockedMail($user, $lockDuration, $resetUrl, $reportUrl)
-            );
+            Mail::to($user->email)->send(new FrontendAccountLockedMail($user, $lockDuration));
         } catch (\Throwable $e) {
             Log::error('Frontend Lockout Mail Failed: ' . $e->getMessage());
         }
     }
+
+    // private function sendLockoutAlert(User $user, int $lockDuration): void
+    // {
+    //     $resetUrl = null;
+    //     $reportUrl = null;
+    //     try {
+    //         $reportUrl = URL::temporarySignedRoute(
+    //             'account.report',
+    //             now()->addMinutes(self::REPORT_LINK_TIME),
+    //             [
+    //                 'user' => $user->id,
+    //                 'hash' => sha1($user->email),
+    //             ]
+    //         );
+    //     } catch (\Throwable $routeError) {
+    //         Log::error('Lock Report URL Generation Error: ' . $routeError->getMessage());
+    //     }
+
+    //     try {
+    //         Mail::to($user->email)->send(
+    //             new FrontendAccountLockedMail($user, $lockDuration, $resetUrl, $reportUrl)
+    //         );
+    //     } catch (\Throwable $e) {
+    //         Log::error('Frontend Lockout Mail Failed: ' . $e->getMessage());
+    //     }
+    // }
 }

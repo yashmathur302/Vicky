@@ -3,14 +3,12 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
-
 use Illuminate\Mail\Mailable;
-
 use Illuminate\Mail\Mailables\Content;
-
 use Illuminate\Mail\Mailables\Envelope;
-
 use Illuminate\Queue\SerializesModels;
+use App\Support\SecurityAlertLink;
+use App\Models\SecurityAlert;
 
 class VerifyUserEmail extends Mailable
 {
@@ -18,12 +16,14 @@ class VerifyUserEmail extends Mailable
 
  public $user;
  public $verificationUrl;
+ public $reportUrl;
 
-  public function __construct($user, $verificationUrl)
-  {
-     $this->user = $user;
-     $this->verificationUrl = $verificationUrl;
-  }
+     public function __construct($user, $verificationUrl, ?string $reportUrl = null)
+    {
+        $this->user = $user;
+        $this->verificationUrl = $verificationUrl;
+        $this->reportUrl = $reportUrl ?? SecurityAlertLink::forEmail($user, SecurityAlert::TYPE_EMAIL_VERIFICATION);
+    }
 
  public function envelope(): Envelope
  { 

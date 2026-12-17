@@ -3,15 +3,13 @@
 namespace App\Mail;
 
 
-use Illuminate\Mail\Mailables\Content;
-
-use Illuminate\Mail\Mailable;
-
-use Illuminate\Mail\Mailables\Envelope;
-
-use Illuminate\Queue\SerializesModels;
-
 use Illuminate\Bus\Queueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Queue\SerializesModels;
+use App\Models\SecurityAlert;
+use App\Support\SecurityAlertLink;
 
 
 
@@ -20,10 +18,12 @@ class EmailVerifiedConfirmation extends Mailable
     use Queueable, SerializesModels;
 
      public $user;
+     public $reportUrl;
 
-        public function __construct($user)
+        public function __construct($user, ?string $reportUrl = null)
         {
-              $this->user = $user;
+            $this->user = $user;
+            $this->reportUrl = $reportUrl ?? SecurityAlertLink::forEmail($user, SecurityAlert::TYPE_EMAIL_VERIFIED);
         }
 
         public function envelope(): Envelope
