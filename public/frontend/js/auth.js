@@ -35,7 +35,7 @@ $(function () {
     // Messages Go in asc Texts
     function showStatus(form, type, message) {
       const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', locked: 'fa-ban' };
-       const $alert = $('<div>', { class: 'alert p-2 small fw-bold mb-0 ' + (type === 'success' ? 'alert-success' : 'alert-danger') })
+       const $alert = $('<div>', { class: 'alert app-alert p-2 small fw-bold mb-0 ' + (type === 'success' ? 'alert-success app-alert-success' : 'alert-danger app-alert-danger') })
       .append($('<i>', { class: 'fas ' + icons[type], 'aria-hidden': 'true' }), ' ', document.createTextNode(message));
 
         form.$status.empty().append($alert).slideDown();
@@ -218,7 +218,7 @@ $(function () {
     //page-wide behaviour
 
     // hide  or remove messagess 
-    $('.auth-card > .alert-dismissible').each(function () {
+    $('.auth-card > .app-alert-dismissible').each(function () {
          const alertEl = this;
             setTimeout(function () {
                 if (alertEl.isConnected) {
@@ -260,7 +260,7 @@ $(function () {
     // confirmimg logout from all devices
      const resetPassword = formState($('#resetPasswordForm'));
         function askAboutOtherDevices(callback) {
-        confirmGlobalDecision({
+        window.confirmGlobalDecision({
             title: 'Terminate all active sessions?',
             text: 'Do you want to log out of all devices where your account is currently signed in?',
             icon: 'question',

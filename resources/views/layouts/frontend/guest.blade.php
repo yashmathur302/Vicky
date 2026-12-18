@@ -18,7 +18,8 @@
     <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{{ asset('frontend/js/main.js') }}?v={{ filemtime(public_path('frontend/js/main.js')) }}"></script>
+    <script src="{{ asset('frontend/js/common.js') }}?v={{ filemtime(public_path('frontend/js/common.js')) }}"></script>
+    <script src="{{ asset('frontend/js/theme-session.js') }}?v={{ filemtime(public_path('frontend/js/theme-session.js')) }}"></script>
     <script src="{{ asset('frontend/js/auth.js') }}?v={{ filemtime(public_path('frontend/js/auth.js')) }}"></script>
     @stack('scripts')
 </body>

@@ -4,30 +4,30 @@
 
 @section('content')
 <!--feed Section -->
-<div class="feed-layout">
+<div class="feed-page-layout">
     
-    <section class="feed-main" aria-label="Feed">
+    <section class="feed-page-content" aria-label="Feed">
         
         @include('frontend.partials.stories')
 
-        <div class="app-card  post-composer">
-            <div class="composer-top">
+        <div class="app-card feed-create-post-card">
+            <div class="feed-create-post-header">
                 <img src="{{ $user->avatar_url }}" alt="" class="user-avatar avatar-sm">
-                <button type="button" class="composer-trigger" data-bs-toggle="modal" 
+                <button type="button" class="feed-create-post-prompt" data-bs-toggle="modal"
                     data-bs-target="#createPostModal"> What do you have in mind, {{ $user->first_name ?: 'there' }}?
                  </button> 
             </div>
 
-            <div class="composer-actions">
-                <button  type="button" class="composer-action-btn" 
+            <div class="feed-create-post-options">
+                <button type="button" class="feed-create-post-option"
                     data-bs-toggle="modal" data-bs-target="#createPostModal">
                     <i class="fas fa-images icon-green"></i> Photo / Video 
                 </button>
-                <button type="button"  class="composer-action-btn" data-bs-toggle="modal" 
+                <button type="button" class="feed-create-post-option" data-bs-toggle="modal"
                      data-bs-target="#createPostModal">
                     <i class="fas fa-file-lines icon-blue"></i>Document
                 </button>
-                <button type="button" class="composer-action-btn" data-bs-toggle="modal" data-bs-target="#createPostModal">
+                <button type="button" class="feed-create-post-option" data-bs-toggle="modal" data-bs-target="#createPostModal">
                     <i class="fas fa-face-laugh icon-orange"></i> Feeling
                 </button>
             </div>
@@ -35,7 +35,7 @@
 
         <div id="feedList"  data-url="{{ route('feed.load') }}"  data-login-url="{{ route('login') }}"></div>
         <div id="feedSkeletons"  aria-hidden="true"></div>
-        <div class="feed-status-msg"  id="feedMsg" role="status" hidden></div>
+        <div class="feed-page-status" id="feedMsg" role="status" hidden></div>
         <div id="feedSentinel"  aria-hidden="true"></div>
     </section>
 
@@ -43,14 +43,14 @@
 </div>
 
 <template id="feedSkeleton">
-    <div class="app-card feed-post post-skeleton">
-        <div  class="skeleton-header">
-            <span class="skeleton-avatar"></span>
-            <span class="skeleton-meta"><i></i><i></i></span>
+    <div class="app-card feed-post feed-post-loading-card">
+        <div class="feed-post-loading-header">
+            <span class="feed-post-loading-avatar"></span>
+            <span class="feed-post-loading-details"><i></i><i></i></span>
         </div>
-         <span class="skeleton-line"></span>
-        <span class="skeleton-line skeleton-line-short"></span>
-        <span class="skeleton-media"></span>
+        <span class="feed-post-loading-line"></span>
+        <span class="feed-post-loading-line feed-post-loading-line-short"></span>
+        <span class="feed-post-loading-media"></span>
     </div>
 </template>
 
