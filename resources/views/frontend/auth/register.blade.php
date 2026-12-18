@@ -13,7 +13,7 @@
          <i class="fas fa-layer-group text-warning" aria-hidden="true"></i>
        <span>{{ config('app.name', 'TeachYou') }}</span>
     </a>
-    <p class="auth-welcome-head">Join TeachYou</p>     
+    <p class="auth-eyebrow">Join TeachYou</p>     
     <p class="auth-headline">Build your profile, share posts, and learn together in one place.</p>
     
     </div>
@@ -33,62 +33,62 @@
             
             @csrf
 
-            <div class="field-group">
-                <label class="field-label" for="name">Full Name <span class="text-danger">*</span></label>
-                <input class="field-input" id="name" name="name" type="text"
+            <div class="auth-field">
+                <label class="auth-label" for="name">Full Name <span class="text-danger">*</span></label>
+                <input class="auth-input" id="name" name="name" type="text"
                  value="{{ old('name') }}" autocomplete="name" required
                 placeholder="Your full name" autofocus>
                 
             </div>
 
-            <div class="field-group">
-                <label class="field-label" for="username">Username <span class="text-danger">*</span></label>
-                <input class="field-input" id="username" name="username" type="text" value="{{ old('username') }}" autocomplete="username" required placeholder="Choose a username">
+            <div class="auth-field">
+                <label class="auth-label" for="username">Username <span class="text-danger">*</span></label>
+                <input class="auth-input" id="username" name="username" type="text" value="{{ old('username') }}" autocomplete="username" required placeholder="Choose a username">
             </div>
 
-            <div class="field-group">
+            <div class="auth-field">
                 
-                <label class="field-label" for="email">Email Address <span class="text-danger">*</span></label>
-                  <input class="field-input" id="email" name="email" type="email"
+                <label class="auth-label" for="email">Email Address <span class="text-danger">*</span></label>
+                  <input class="auth-input" id="email" name="email" type="email"
                  value="{{ old('email') }}" autocomplete="email" required
                  placeholder="you@email.com">
             </div>
 
-            <div class="field-group">
-                <label class="field-label" for="password">Password <span class="text-danger">*</span></label>
-                <div class="password-box">
-                   <input class="field-input" id="password" name="password" type="password"
+            <div class="auth-field">
+                <label class="auth-label" for="password">Password <span class="text-danger">*</span></label>
+                <div class="auth-password">
+                   <input class="auth-input" id="password" name="password" type="password"
                      autocomplete="new-password" required placeholder="Min 8 characters">     
                          
-                    <button class="password-toggle" type="button" aria-label="Toggle Password Visibility">
+                    <button class="auth-password-toggle" type="button" aria-label="Toggle Password Visibility">
                         
                         <i class="fas fa-eye" aria-hidden="true"></i>
                         
                     </button>
                 </div>
-                <div class="field-hint">      
+                <div class="auth-hint">      
                     Must contain a capital letter, small letter, number, and special character.
                 </div>
             </div>
 
-            <div class="field-group">
-                <label class="field-label"   for="password_confirmation">Confirm Password 
+            <div class="auth-field">
+                <label class="auth-label"   for="password_confirmation">Confirm Password 
                  <span class="text-danger">*</span></label>
-                <div class="password-box">
-                    <input class="field-input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="Confirm your password">
-                        <button class="password-toggle" type="button" aria-label="Toggle Password Visibility">
+                <div class="auth-password">
+                    <input class="auth-input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="Confirm your password">
+                        <button class="auth-password-toggle" type="button" aria-label="Toggle Password Visibility">
                              <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                         
                 </div>
             </div>
 
-            <div class="terms-row mt-3 mb-4">
-                <label class="terms-check" for="terms">
+            <div class="auth-terms-row mt-3 mb-4">
+                <label class="auth-terms-check" for="terms">
                     <input type="checkbox" name="terms" id="terms" value="1" @checked(old('terms')) required>
                     <span> I agree to the 
                     
-                        <a href="#" class="form-link" data-bs-toggle="modal" data-bs-target="#termsModal">Terms &amp; Conditions</a>
+                        <a href="#" class="auth-link" data-bs-toggle="modal" data-bs-target="#termsModal">Terms &amp; Conditions</a>
                         <span class="text-danger">*</span> 
                         
                     </span>
@@ -98,17 +98,17 @@
 
             <div  class="auth-status-msg mt-2 mb-3" role="alert" aria-live="polite" style="display: none;"></div>
 
-            <button class="submit-btn"  type="submit">
+            <button class="auth-submit"  type="submit">
                   Sign Up    
                 <i class="fas fa-arrow-right ms-2" aria-hidden="true"></i>
             </button>
         </form>
 
-        <p class="auth-footer">Already have an account? <a class="form-link" href="{{ route('login') }}">Sign In</a></p>
+        <p class="auth-footer">Already have an account? <a class="auth-link" href="{{ route('login') }}">Sign In</a></p>
     </section>
     
 </main>
 
-@include('frontend.auth.partials.terms-modal')
+@include('frontend.auth.partials.auth-terms-modal')
 @endsection
 

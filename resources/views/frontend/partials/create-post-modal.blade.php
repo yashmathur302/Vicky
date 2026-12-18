@@ -1,4 +1,4 @@
-<div class="modal fade tc-modal" id="createPostModal" tabindex="-1" aria-labelledby="createPostTitle" aria-hidden="true" data-bs-focus="false">
+<div class="modal fade app-modal" id="createPostModal" tabindex="-1" aria-labelledby="createPostTitle" aria-hidden="true" data-bs-focus="false">
     
 <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <form class="modal-content" id="createPostForm"  method="POST" action="{{ route('post.store') }}"  enctype="multipart/form-data" novalidate>
@@ -57,7 +57,7 @@
 <div class="upload-previews" id="postMediaPreviews"></div>
 
 <div class="d-flex justify-content-end mt-1">
-    <small id="postCharCount" class="tc-char-counter text-muted">0 / 3000</small>
+    <small id="postCharCount" class="char-counter text-muted">0 / 3000</small>
 </div>
 
  <p class="post-form-error" id="postFormError" role="alert" hidden></p>
@@ -69,20 +69,20 @@
 <span>Add to your post</span>
 
 <!--all Buttons -->
-<button type="button" class="tc-icon-btn tc-icon-btn--plain"
+<button type="button" class="icon-btn icon-btn-plain"
     id="pickMediaBtn" aria-label="Add photo or video"  title="Photo / Video">
                     <i  class="fas fa-images icon-green"></i>
 </button>
     
-<button type="button" class="tc-icon-btn tc-icon-btn--plain" id="pickDocBtn" aria-label="Add document" title="Document (PDF) ">
+<button type="button" class="icon-btn icon-btn-plain" id="pickDocBtn" aria-label="Add document" title="Document (PDF) ">
     <i class="fas fa-file-lines icon-blue"></i>
                 </button>
-<button type="button" class="tc-icon-btn tc-icon-btn--plain"  id="toggleFeelingBtn" 
+<button type="button" class="icon-btn icon-btn-plain"  id="toggleFeelingBtn" 
          aria-label="Add feeling" title="Feeling">
                     <i class="fas fa-face-laugh icon-orange"></i>
 </button>
                     
-<button type="button"  class="tc-icon-btn tc-icon-btn--plain" id="toggleLocationBtn" aria-label="Check in" title="Check in">
+<button type="button"  class="icon-btn icon-btn-plain" id="toggleLocationBtn" aria-label="Check in" title="Check in">
         <i class="fas fa-location-dot icon-rose"></i>
     </button>
     
@@ -91,7 +91,7 @@
             
 
 <div class="modal-footer">
-<button type="submit" class="tc-btn-primary w-100" 
+<button type="submit" class="app-btn-primary w-100" 
 id="postSubmitBtn" disabled>
 Post
 </button>

@@ -1,10 +1,10 @@
 
 
-<aside class="tc-aside d-none d-lg-block"  aria-label="Suggestions">
+<aside class="right-sidebar d-none d-lg-block"  aria-label="Suggestions">
 
 {{-- suggestions--}}
-<section class="app-card tc-widget">
-<div class="tc-widget__head">
+<section class="app-card sidebar-widget">
+<div class="sidebar-widget-head">
 <h2>People you may know</h2>
 {{-- will link this to the real suggestions page --}}
 <a href="#">See all</a>
@@ -12,37 +12,37 @@
 
 @forelse ($suggestions as $person)
 
-    <div class="tc-person">
+    <div class="person-row">
         <img src="{{ $person->avatar_url }}"  alt="" class="user-avatar avatar-md" loading="lazy">
         
-        <div class="tc-person__info">
+        <div class="person-info">
             <strong>{{ $person->name }}</strong>
             <small>{{ '@' . $person->username }} </small>
         </div>
-        <button  type="button"   class="tc-follow" data-follow="{{ $person->id }}">Follow</button>
+        <button  type="button"   class="follow-btn" data-follow="{{ $person->id }}">Follow</button>
     </div>
     
 @empty
 
-    <p class="tc-widget__empty">No suggestions right now.</p>
+    <p class="sidebar-widget-empty">No suggestions right now.</p>
 @endforelse
 
 </section>
 
 
 {{-- online now dummy --}}
-<section class="app-card tc-widget">
-    <div class="tc-widget__head">
+<section class="app-card sidebar-widget">
+    <div class="sidebar-widget-head">
         <h2> Online now</h2></div>
 
-    <div class="tc-online-grid">
+    <div class="online-grid">
         @foreach ($onlineNow as $name)
         
-        <a href="#" class="tc-av-wrap" title="{{ $name }}">
+        <a href="#" class="avatar-wrap" title="{{ $name }}">
             
             <img src="{{ asset('frontend/images/default-avatar.svg') }}" alt="{{ $name }}" class="user-avatar avatar-md" 
                 loading="lazy">
-            <span class="tc-online" aria-label="Online"></span>
+            <span class="avatar-online-dot" aria-label="Online"></span>
         </a>
         @endforeach
         

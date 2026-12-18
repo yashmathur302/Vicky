@@ -1,5 +1,5 @@
 
-<aside  id="leftSidebar" class="offcanvas offcanvas-start leftSidebar" tabindex="-1" aria-label="Main menu">
+<aside  id="leftSidebar" class="offcanvas offcanvas-start left-sidebar" tabindex="-1" aria-label="Main menu">
    
 <div class="offcanvas-header d-xl-none">
     
@@ -9,9 +9,9 @@
 </div>
 
 <div class="offcanvas-body">
-<nav class="sidebar_nav" aria-label="Primary">
+<nav class="left-sidebar-nav" aria-label="Primary">
 @foreach ($navItems as $item)
-<a @class(['sidebar_menu', 'active' => $item['active']])  href="{{ $item['href'] }}"  @if ($item['active']) aria-current="page" @endif>
+<a @class(['left-sidebar-link', 'active' => $item['active']])  href="{{ $item['href'] }}"  @if ($item['active']) aria-current="page" @endif>
 
 <i class="fas {{ $item['icon'] }} icon-{{ $item['tone'] }}"></i>
                      
@@ -21,24 +21,24 @@
 
 </nav>
 
-<div  class="leftSidebarHeading">More</div>
+<div  class="left-sidebar-heading">More</div>
 
 
-<nav class="sidebar_nav sidebar_nav-sm" aria-label="Secondary">
+<nav class="left-sidebar-nav left-sidebar-nav-sm" aria-label="Secondary">
     
-<a class="sidebar_menu" href="#">
+<a class="left-sidebar-link" href="#">
 <i class="fas fa-gear"></i>
 
 <span>Settings</span>
 </a>
-<a class="sidebar_menu" href="#">
+<a class="left-sidebar-link" href="#">
 <i class="fas fa-circle-question"></i>
 
 <span>Support</span>
 </a>
 </nav>
 
-<div class="leftSidebarFooter">
+<div class="left-sidebar-footer">
     
             
 <a href="#">About</a>
