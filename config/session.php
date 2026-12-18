@@ -18,8 +18,7 @@ return [
     |
     */
 
-    'driver' => 'secure_db',
-    // 'driver' => env('SESSION_DRIVER', 'database'),
+    'driver' => env('SESSION_DRIVER', 'database'),
 
     /*
     |--------------------------------------------------------------------------

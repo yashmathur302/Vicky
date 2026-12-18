@@ -260,7 +260,7 @@ $(function () {
     // confirmimg logout from all devices
      const resetPassword = formState($('#resetPasswordForm'));
         function askAboutOtherDevices(callback) {
-        confirmGlobalDecision({
+        window.confirmGlobalDecision({
             title: 'Terminate all active sessions?',
             text: 'Do you want to log out of all devices where your account is currently signed in?',
             icon: 'question',

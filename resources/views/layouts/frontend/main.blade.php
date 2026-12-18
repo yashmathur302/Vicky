@@ -42,7 +42,18 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js"></script>
-     <script src="{{ asset('frontend/js/main.js') }}?v={{ filemtime(public_path('frontend/js/main.js')) }}"></script>
+    <script src="{{ asset('frontend/js/common.js') }}?v={{ filemtime(public_path('frontend/js/common.js')) }}"></script>
+    <script src="{{ asset('frontend/js/theme-session.js') }}?v={{ filemtime(public_path('frontend/js/theme-session.js')) }}"></script>
+    <script src="{{ asset('frontend/js/stories.js') }}?v={{ filemtime(public_path('frontend/js/stories.js')) }}"></script>
+    <script src="{{ asset('frontend/js/live-time.js') }}?v={{ filemtime(public_path('frontend/js/live-time.js')) }}"></script>
+    <script src="{{ asset('frontend/js/pdf-preview.js') }}?v={{ filemtime(public_path('frontend/js/pdf-preview.js')) }}"></script>
+    <script src="{{ asset('frontend/js/create-post.js') }}?v={{ filemtime(public_path('frontend/js/create-post.js')) }}"></script>
+    <script src="{{ asset('frontend/js/feed.js') }}?v={{ filemtime(public_path('frontend/js/feed.js')) }}"></script>
+    <script src="{{ asset('frontend/js/post-actions.js') }}?v={{ filemtime(public_path('frontend/js/post-actions.js')) }}"></script>
+    <script src="{{ asset('frontend/js/media-modal.js') }}?v={{ filemtime(public_path('frontend/js/media-modal.js')) }}"></script>
+    <script src="{{ asset('frontend/js/reactions.js') }}?v={{ filemtime(public_path('frontend/js/reactions.js')) }}"></script>
+    <script src="{{ asset('frontend/js/video.js') }}?v={{ filemtime(public_path('frontend/js/video.js')) }}"></script>
+    <script src="{{ asset('frontend/js/main.js') }}?v={{ filemtime(public_path('frontend/js/main.js')) }}"></script>
      
        @stack('scripts')
 </body>
