@@ -13,7 +13,7 @@
         <i  class="fas fa-layer-group text-warning" aria-hidden="true"></i>
         <span>{{ config('app.name', 'TeachYou') }}</span>
         </a>
-        <p class="auth-eyebrow">Welcome to TeachYou</p>
+        <p class="auth-welcome-head">Welcome to TeachYou</p>
         <p class="auth-headline">Connect, share ideas, and learn together in one place.</p>
     </div>
 
@@ -39,39 +39,39 @@
             
          @csrf
 
-            <div class="auth-field">
-                <label class="auth-label" for="login_id">Email or Username <span class="text-danger">*</span></label>
-                <input class="auth-input" id="login_id" name="login_id" type="text" value="{{ old('login_id') }}" autocomplete="username" required
+            <div class="field-group">
+                <label class="field-label" for="login_id">Email or Username <span class="text-danger">*</span></label>
+                <input class="field-input" id="login_id" name="login_id" type="text" value="{{ old('login_id') }}" autocomplete="username" required
                  placeholder="Email or Username"> 
             </div>
 
-            <div class="auth-field">
-                <label class="auth-label" for="password">Password <span class="text-danger">*</span></label>
+            <div class="field-group">
+                <label class="field-label" for="password">Password <span class="text-danger">*</span></label>
                 
-                <div class="auth-password">
-                    <input class="auth-input" id="password"  name="password" type="password"
+                <div class="password-box">
+                    <input class="field-input" id="password"  name="password" type="password"
                       autocomplete="current-password" required placeholder="Enter your password">
-                        <button class="auth-password-toggle" type="button" aria-label="Toggle Password Visibility">
+                        <button class="password-toggle" type="button" aria-label="Toggle Password Visibility">
                               <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
                 </div>
             </div>
 
-            <div class="auth-options">
+            <div class="login-options">
                 
-                <label class="auth-remember">     
+                <label class="remember-check">     
                    <input type="checkbox" name="remember" @checked(old('remember'))>
                     <span>Remember me</span>
                 </label>
-                <a class="auth-link" href="{{ route('frontend.forgot.password.index') }}">Forgot password?</a>
+                <a class="form-link" href="{{ route('frontend.forgot.password.index') }}">Forgot password?</a>
             </div>
 
             <div class="auth-status-msg mt-2 mb-3" role="alert" aria-live="polite" style="display: none;"></div>
 
-            <button class="auth-submit" type="submit"> Sign in <i  class="fas fa-arrow-right ms-2" aria-hidden="true"></i></button>
+            <button class="submit-btn" type="submit"> Sign in <i  class="fas fa-arrow-right ms-2" aria-hidden="true"></i></button>
         </form>
 
-        <p class="auth-footer">New here? <a class="auth-link"  href="{{ route('register') }}">Create an account</a></p>
+        <p class="auth-footer">New here? <a class="form-link"  href="{{ route('register') }}">Create an account</a></p>
     </section>
     
 </main>

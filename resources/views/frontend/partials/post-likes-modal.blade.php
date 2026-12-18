@@ -1,5 +1,5 @@
 
-<div class="modal fade app-modal post-likes-modal"  id="postLikesModal" tabindex="-1"    aria-label="Reactions"  aria-hidden="true">
+<div class="modal fade tc-modal post-likes-modal"  id="postLikesModal" tabindex="-1"    aria-label="Reactions"  aria-hidden="true">
     
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg">

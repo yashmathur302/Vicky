@@ -227,8 +227,8 @@ $(function () {
             }, FLASH_ALERT_MS);
     });
 
-    $(document).on('click', '.auth-password-toggle', function () {
-         const $input = $(this).closest('.auth-password').find('input');
+    $(document).on('click', '.password-toggle', function () {
+         const $input = $(this).closest('.password-box').find('input');
         const show = $input.attr('type') === 'password';
          $input.attr('type', show ? 'text' : 'password');       
         $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
