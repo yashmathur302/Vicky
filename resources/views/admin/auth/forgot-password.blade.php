@@ -1,4 +1,4 @@
-@extends('layouts.admin.auth')
+﻿@extends('layouts.admin.auth')
 
 @section('title', 'Forgot Password')
 
@@ -15,7 +15,7 @@
 
          {{--session Errors --}}
         @if(session('error'))
-            <div  class="alert alert-danger text-center small fw-bold">
+            <div  class="alert app-alert app-alert-danger text-center small fw-bold">
                 <i class="fas fa-exclamation-triangle"></i> {{ session('error') }}
             </div>
         @endif

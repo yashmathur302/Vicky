@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    TeachYou: main.js
    Loaded on BOTH layouts (guest + main). Har module apne elements na milne
    par kuch nahi karta, isliye login page par sirf "Common" chalta hai.
@@ -69,17 +69,17 @@
 
         if (!counterEl) {
             var metaRow = document.createElement('div');
-            metaRow.className = 'd-flex align-items-center justify-content-between mt-1 gap-2 tc-char-meta';
+            metaRow.className = 'd-flex align-items-center justify-content-between mt-1 gap-2 post-character-meta';
 
             if (manageError && !errorEl) {
                 errorEl = document.createElement('small');
-                errorEl.className = 'text-danger tc-char-error';
+                errorEl.className = 'text-danger post-character-error';
                 errorEl.hidden = true;
                 metaRow.appendChild(errorEl);
             }
 
             counterEl = document.createElement('small');
-            counterEl.className = 'tc-char-counter text-muted ms-auto';
+            counterEl.className = 'post-character-count text-muted ms-auto';
             metaRow.appendChild(counterEl);
 
             var anchor = field.closest('.position-relative, .input-group') || field;
@@ -160,11 +160,11 @@
 
     // Apply "See More" to long text posts
     window.applySeeMoreToPosts = function(container) {
-        var elements = container ? container.querySelectorAll('.tc-post__text:not([data-checked])') : document.querySelectorAll('.tc-post__text:not([data-checked])');
+        var elements = container ? container.querySelectorAll('.feed-post-text:not([data-checked])') : document.querySelectorAll('.feed-post-text:not([data-checked])');
         elements.forEach(function(text) {
             text.dataset.checked = '1';
             if (text.scrollHeight > text.clientHeight + 1) {
-                var moreBtn = text.parentNode.querySelector('.tc-post__more');
+                var moreBtn = text.parentNode.querySelector('.feed-post-more');
                 if (moreBtn) { 
                     moreBtn.hidden = false; 
                 }
@@ -384,7 +384,7 @@
 
        var content      = document.getElementById('postContentInput');
         var fileInput    = document.getElementById('postMediaInput');
-        var thumbs       = document.getElementById('postMediaPreviews');
+        var thumbs       = document.getElementById('post-media-previews');
         var errorBox     = document.getElementById('postFormError');
         var submitBtn    = document.getElementById('postSubmitBtn');
         var pickMediaBtn = document.getElementById('pickMediaBtn');
@@ -476,10 +476,10 @@
         // ----- files -----
         function buildTile(it, index) {
             var box = document.createElement('div');
-            box.className = 'upload-thumb';
+            box.className = 'create-post-upload-item';
 
             if (it.kind === 'doc') {
-                box.classList.add('upload-thumb-doc');
+                box.classList.add('create-post-upload-document');
                 var icon = document.createElement('i');
                 icon.className = 'fas fa-file-lines';
                 var name = document.createElement('span');
@@ -502,7 +502,7 @@
 
             var open = document.createElement('button');
             open.type = 'button';
-            open.className = 'upload-thumb-open';
+            open.className = 'create-post-upload-open';
             open.setAttribute('aria-label', 'Preview ' + it.file.name);
             open.addEventListener('click', function () { openLightbox(index, open); });
             box.appendChild(open);
@@ -609,7 +609,7 @@
 
         function buildFilePanel(it) {
             var panel = document.createElement('div');
-            panel.className = 'lightbox-file-card';
+            panel.className = 'create-post-preview-file-card';
 
             var icon = document.createElement('i');
             icon.className = 'fas fa-file-lines';
@@ -621,7 +621,7 @@
 
             lbBlobUrl = URL.createObjectURL(it.file);
             var link = document.createElement('a');
-            link.className = 'tc-btn-primary text-decoration-none';
+            link.className = 'app-primary-button text-decoration-none';
             link.href = lbBlobUrl;
             link.download = it.file.name;
             link.textContent = 'Download to view';
@@ -874,7 +874,7 @@
         });
 
         // CREATE POST EMOJI-MART LOGIC (SMART GLOBAL POPUP)
-        var createEmojiBtn = document.querySelector('.composer-emoji-btn');
+        var createEmojiBtn = document.querySelector('.create-post-emoji-button');
         
         if (createEmojiBtn && content) {
             var createEmojiPicker = document.getElementById('global-create-emoji-picker');
@@ -1037,7 +1037,7 @@
             if (withRetry) {
                 var retry = document.createElement('button');
                 retry.type = 'button';
-                retry.className = 'tc-btn-primary';
+                retry.className = 'app-primary-button';
                 retry.textContent = 'Try again';
                 retry.addEventListener('click', load);
                 message.appendChild(retry);
@@ -1058,10 +1058,10 @@
 
         // for Long text "See more" button
         // function enhance() {
-        //     list.querySelectorAll('.tc-post__text:not([data-checked])').forEach(function (text) {
+        //     list.querySelectorAll('.feed-post-text:not([data-checked])').forEach(function (text) {
         //         text.dataset.checked = '1';
         //         if (text.scrollHeight > text.clientHeight + 1) {
-        //             var more = text.parentNode.querySelector('.tc-post__more');
+        //             var more = text.parentNode.querySelector('.feed-post-more');
         //             if (more) { more.hidden = false; }
         //         }
         //     });
@@ -1196,7 +1196,7 @@
         }
 
         function mainComposer(post) {
-            return post.querySelector('.tc-post__comments > [data-comment-form]');
+            return post.querySelector('.feed-post-comments > [data-comment-form]');
         }
 
         function closeComposer(form) {
@@ -1214,12 +1214,12 @@
 
         function closeCommentEditor(form) {
             if (!form) { return; }
-            var comment = form.closest('.tc-comment');
+            var comment = form.closest('.feed-post-comment');
             if (!comment) { return; }
 
-            var text = comment.querySelector('.tc-comment__bubble p');
-            var time = comment.querySelector('.tc-comment__time');
-            var actions = comment.querySelector('.tc-comment__actions');
+            var text = comment.querySelector('.feed-post-comment-bubble p');
+            var time = comment.querySelector('.feed-post-comment-time');
+            var actions = comment.querySelector('.feed-post-comment-actions');
             if (text) { text.hidden = false; }
             if (time) { time.hidden = false; }
             if (actions) { actions.hidden = false; }
@@ -1277,11 +1277,11 @@
                 ? []
                 : (depth === 0 ? flattenReplies(comment.replies || []) : (comment.replies || []));
             var node = document.createElement('div');
-            node.className = 'tc-comment';
+            node.className = 'feed-post-comment';
             node.dataset.commentId = comment.id;
 
             var row = document.createElement('div');
-            row.className = 'tc-comment__row';
+            row.className = 'feed-post-comment-row';
 
             var avatar = document.createElement('img');
             avatar.src = comment.avatar;
@@ -1291,9 +1291,9 @@
             row.appendChild(avatar);
 
             var content = document.createElement('div');
-            content.className = 'tc-comment__content';
+            content.className = 'feed-post-comment-content';
             var bubble = document.createElement('div');
-            bubble.className = 'tc-comment__bubble';
+            bubble.className = 'feed-post-comment-bubble';
 
             var author = document.createElement('strong');
             author.textContent = comment.author;
@@ -1304,22 +1304,22 @@
             content.appendChild(bubble);
 
             var time = document.createElement('small');
-            time.className = 'tc-comment__time';
+            time.className = 'feed-post-comment-time';
             time.textContent = comment.time;
             content.appendChild(time);
 
             var actions = document.createElement('div');
-            actions.className = 'tc-comment__actions';
+            actions.className = 'feed-post-comment-actions';
             var reactionIcons = {
                 like: 'Like', love: 'Love', haha: 'Haha',
                 wow: 'Wow', sad: 'Sad', angry: 'Angry'
             };
 
             var reactionWrap = document.createElement('span');
-            reactionWrap.className = 'tc-comment__reaction-wrap';
+            reactionWrap.className = 'feed-post-comment-reaction-wrap';
             var reactToggle = document.createElement('button');
             reactToggle.type = 'button';
-            reactToggle.className = 'tc-comment__react-toggle';
+            reactToggle.className = 'feed-post-comment-react-toggle';
             reactToggle.dataset.commentReactToggle = comment.id;
             reactToggle.dataset.userReaction = comment.user_reaction || '';
             reactToggle.setAttribute('aria-label', 'React to comment');
@@ -1344,7 +1344,7 @@
                 reactToggle.classList.add('is-reacted');
                 reactToggle.setAttribute('aria-label', 'Change your reaction');
                 if (topTypes.indexOf(comment.user_reaction) === -1) {
-                    reactToggle.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + comment.user_reaction + ' tc-fb-rx--comment"></span>';
+                    reactToggle.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + comment.user_reaction + ' feed-reaction-icon-comment"></span>';
                 } else {
                     var activeHeartIcon = document.createElement('i');
                     activeHeartIcon.className = 'far fa-heart';
@@ -1364,22 +1364,22 @@
                     (post.dataset.commentActionUrl ? post.dataset.commentActionUrl + '/reactions' : '');
                 var reactionCount = document.createElement('button');
                 reactionCount.type = 'button';
-                reactionCount.className = 'tc-comment__reaction-count';
+                reactionCount.className = 'feed-post-comment-reaction-count';
                 reactionCount.dataset.commentReactionCount = '';
                 reactionCount.dataset.commentReactionsUrl = reactionDataUrl
                     ? reactionDataUrl.replace('__COMMENT_ID__', comment.id)
                     : '';
                 var reactionStack = document.createElement('span');
-                reactionStack.className = 'tc-comment__reaction-stack';
+                reactionStack.className = 'feed-post-comment-reaction-stack';
                 topTypes.forEach(function (type) {
                     var badge = document.createElement('span');
-                    badge.className = 'tc-comment__reaction-badge';
+                    badge.className = 'feed-post-comment-reaction-badge';
                     badge.title = reactionIcons[type];
-                    badge.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + '"></span>';
+                    badge.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + '"></span>';
                     reactionStack.appendChild(badge);
                 });
                 var reactionNumber = document.createElement('span');
-                reactionNumber.className = 'tc-comment__reaction-number';
+                reactionNumber.className = 'feed-post-comment-reaction-number';
                 reactionNumber.textContent = reactionTotal;
                 reactionCount.appendChild(reactionStack);
                 reactionCount.appendChild(reactionNumber);
@@ -1387,25 +1387,25 @@
             }
 
             var picker = document.createElement('div');
-            picker.className = 'tc-comment__reaction-picker';
+            picker.className = 'feed-post-comment-reaction-picker';
             picker.hidden = true;
             Object.keys(reactionIcons).forEach(function (type) {
                 var button = addCommentButton(picker, '', 'data-comment-reaction', type);
                 button.dataset.commentId = comment.id;
                 button.setAttribute('aria-label', type);
                 button.title = reactionIcons[type];
-                button.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + ' tc-fb-rx--comment-picker"></span>';
+                button.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + ' feed-reaction-icon-comment-picker"></span>';
             });
             reactionWrap.appendChild(picker);
             actions.appendChild(reactionWrap);
 
             addCommentButton(actions, 'Reply', 'data-comment-reply', comment.id)
-                .classList.add('tc-comment__action');
+                .classList.add('feed-post-comment-action');
             var menuWrap = document.createElement('span');
-            menuWrap.className = 'tc-comment__menu-wrap';
+            menuWrap.className = 'feed-post-comment-menu-wrap';
 
             var menuToggle = addCommentButton(menuWrap, '', 'data-comment-menu-toggle', '');
-            menuToggle.className = 'tc-comment__menu-toggle';
+            menuToggle.className = 'feed-post-comment-menu-toggle';
             menuToggle.setAttribute('aria-label', 'Comment options');
             menuToggle.setAttribute('aria-haspopup', 'true');
             menuToggle.setAttribute('aria-expanded', 'false');
@@ -1413,26 +1413,26 @@
             menuToggle.innerHTML = '<i class="fas fa-ellipsis"></i>';
 
             var menu = document.createElement('div');
-            menu.className = 'tc-comment__menu';
+            menu.className = 'feed-post-comment-menu';
             menu.setAttribute('role', 'group');
             menu.setAttribute('aria-label', 'Comment actions');
             menu.hidden = true;
 
             if (comment.is_owner) {
                 var editMenuItem = addCommentButton(menu, 'Edit', 'data-comment-edit', comment.id);
-                editMenuItem.className = 'tc-comment__menu-item';
+                editMenuItem.className = 'feed-post-comment-menu-item';
                 editMenuItem.dataset.commentMenuItem = '';
 
                 var deleteMenuItem = addCommentButton(menu, 'Delete', 'data-comment-delete', comment.id);
-                deleteMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--delete';
+                deleteMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-delete';
                 deleteMenuItem.dataset.commentMenuItem = '';
             } else {
                 var reportMenuItem = addCommentButton(menu, 'Report', 'data-comment-report', comment.id);
-                reportMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--report';
+                reportMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-report';
                 reportMenuItem.dataset.commentMenuItem = '';
 
                 var cancelMenuItem = addCommentButton(menu, 'Cancel', 'data-comment-menu-cancel', '');
-                cancelMenuItem.className = 'tc-comment__menu-item tc-comment__menu-item--cancel';
+                cancelMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-cancel';
                 cancelMenuItem.dataset.commentMenuItem = '';
             }
             menuWrap.appendChild(menuToggle);
@@ -1441,14 +1441,14 @@
             var repliesControls = null;
             if (commentReplies.length) {
                 repliesControls = document.createElement('div');
-                repliesControls.className = 'tc-comment__replies-controls';
+                repliesControls.className = 'feed-post-comment-replies-controls';
                 var repliesToggle = addCommentButton(
                     repliesControls,
                     'View all (' + commentReplies.length + ')',
                     'data-replies-toggle',
                     comment.id
                 );
-                repliesToggle.className = 'tc-comment__action tc-comment__replies-toggle';
+                repliesToggle.className = 'feed-post-comment-action feed-post-comment-replies-toggle';
                 repliesToggle.dataset.replyCount = commentReplies.length;
                 repliesToggle.setAttribute('aria-expanded', 'false');
             }
@@ -1461,22 +1461,22 @@
             }
 
             var replyForm = document.createElement('form');
-            replyForm.className = 'tc-comment__reply-form tc-comment-form';
+            replyForm.className = 'feed-post-comment-reply-form feed-post-comment-form';
             replyForm.dataset.commentForm = '';
             replyForm.dataset.parentId = comment.id;
             replyForm.hidden = true;
             replyForm.innerHTML =
-                '<div class="tc-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
-                '<div class="tc-comment-form__row">' +
+                '<div class="feed-post-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
+                '<div class="feed-post-comment-form-row">' +
                     '<input type="text" name="content" data-comment-content placeholder="Write a reply..." aria-label="Write a reply" autocomplete="off" required>' +
-                    '<button type="button" class="tc-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
+                    '<button type="button" class="feed-post-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
                     '<button type="submit" aria-label="Send reply" disabled><i class="fas fa-paper-plane"></i></button>' +
                 '</div>' +
-                '<small class="tc-comment-error" data-comment-error hidden></small>';
+                '<small class="feed-post-comment-error" data-comment-error hidden></small>';
             content.appendChild(replyForm);
 
             var replies = document.createElement('div');
-            replies.className = 'tc-comment__replies';
+            replies.className = 'feed-post-comment-replies';
             replies.style.marginLeft = depth === 0 ? '20px' : '0';
             replies.hidden = true;
             replies._replyData = commentReplies;
@@ -1502,7 +1502,7 @@
             }
             for (var i = start; i < end; i++) {
                 var replyNode = renderComment(post, replyData[i], replies._replyDepth, true);
-                if (animate) { replyNode.classList.add('tc-comment--new'); }
+                if (animate) { replyNode.classList.add('feed-post-comment-new'); }
                 if (moreButton) {
                     replies.insertBefore(replyNode, moreButton);
                 } else {
@@ -1515,7 +1515,7 @@
                 if (!moreButton) {
                     moreButton = document.createElement('button');
                     moreButton.type = 'button';
-                    moreButton.className = 'tc-comment__replies-more';
+                    moreButton.className = 'feed-post-comment-replies-more';
                     moreButton.dataset.repliesLoadMore = '';
                     moreButton.setAttribute('aria-label', 'View more replies');
                     moreButton.textContent = 'View more replies';
@@ -1533,7 +1533,7 @@
 
             for (var i = start; i < end; i++) {
                 var node = renderComment(post, comments[i], 0);
-                if (animate) { node.classList.add('tc-comment--new'); }
+                if (animate) { node.classList.add('feed-post-comment-new'); }
                 list.appendChild(node);
             }
 
@@ -1599,14 +1599,14 @@
         }
 
         function showCommentReactionPicker(toggle) {
-            var wrap = toggle.closest('.tc-comment__reaction-wrap');
-            var picker = wrap && wrap.querySelector('.tc-comment__reaction-picker');
+            var wrap = toggle.closest('.feed-post-comment-reaction-wrap');
+            var picker = wrap && wrap.querySelector('.feed-post-comment-reaction-picker');
             if (!picker) { return; }
 
-            document.querySelectorAll('.tc-comment__reaction-picker:not([hidden])').forEach(function (otherPicker) {
+            document.querySelectorAll('.feed-post-comment-reaction-picker:not([hidden])').forEach(function (otherPicker) {
                 if (otherPicker === picker) { return; }
                 otherPicker.hidden = true;
-                var otherToggle = otherPicker.closest('.tc-comment__reaction-wrap')
+                var otherToggle = otherPicker.closest('.feed-post-comment-reaction-wrap')
                     .querySelector('[data-comment-react-toggle]');
                 if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'false'); }
             });
@@ -1616,8 +1616,8 @@
         }
 
         function hideCommentReactionPicker(toggle) {
-            var wrap = toggle && toggle.closest('.tc-comment__reaction-wrap');
-            var picker = wrap && wrap.querySelector('.tc-comment__reaction-picker');
+            var wrap = toggle && toggle.closest('.feed-post-comment-reaction-wrap');
+            var picker = wrap && wrap.querySelector('.feed-post-comment-reaction-picker');
             if (picker) { picker.hidden = true; }
             if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
         }
@@ -1625,7 +1625,7 @@
         function closeCommentMenu(menu) {
             if (!menu) { return; }
             menu.hidden = true;
-            var wrap = menu.closest('.tc-comment__menu-wrap');
+            var wrap = menu.closest('.feed-post-comment-menu-wrap');
             var toggle = wrap && wrap.querySelector('[data-comment-menu-toggle]');
             if (toggle) { toggle.setAttribute('aria-expanded', 'false'); }
         }
@@ -1698,9 +1698,9 @@
                 openEmojiPicker.hidden = true;
             }
 
-            var openPicker = document.querySelector('.tc-comment__reaction-picker:not([hidden])');
+            var openPicker = document.querySelector('.feed-post-comment-reaction-picker:not([hidden])');
             var openPickerToggle = openPicker &&
-                openPicker.closest('.tc-comment__reaction-wrap').querySelector('[data-comment-react-toggle]');
+                openPicker.closest('.feed-post-comment-reaction-wrap').querySelector('[data-comment-react-toggle]');
             if (openPicker &&
                 !openPicker.contains(e.target) &&
                 !(openPickerToggle && openPickerToggle.contains(e.target))) {
@@ -1709,10 +1709,10 @@
 
             var commentMenuToggle = e.target.closest('[data-comment-menu-toggle]');
             if (commentMenuToggle) {
-                var menuWrap = commentMenuToggle.closest('.tc-comment__menu-wrap');
-                var commentMenu = menuWrap && menuWrap.querySelector('.tc-comment__menu');
+                var menuWrap = commentMenuToggle.closest('.feed-post-comment-menu-wrap');
+                var commentMenu = menuWrap && menuWrap.querySelector('.feed-post-comment-menu');
                 var shouldOpenMenu = commentMenu && commentMenu.hidden;
-                document.querySelectorAll('.tc-comment__menu:not([hidden])').forEach(closeCommentMenu);
+                document.querySelectorAll('.feed-post-comment-menu:not([hidden])').forEach(closeCommentMenu);
                 if (shouldOpenMenu) {
                     commentMenu.hidden = false;
                     commentMenuToggle.setAttribute('aria-expanded', 'true');
@@ -1720,7 +1720,7 @@
                 return;
             }
 
-            document.querySelectorAll('.tc-comment__menu:not([hidden])').forEach(function (menu) {
+            document.querySelectorAll('.feed-post-comment-menu:not([hidden])').forEach(function (menu) {
                 if (!menu.contains(e.target) || e.target.closest('[data-comment-menu-item]')) {
                     closeCommentMenu(menu);
                 }
@@ -1740,7 +1740,7 @@
 
             var replyButton = e.target.closest('[data-comment-reply]');
             if (replyButton) {
-                var replyForm = replyButton.closest('.tc-comment').querySelector('[data-comment-form]');
+                var replyForm = replyButton.closest('.feed-post-comment').querySelector('[data-comment-form]');
                 if (activeComposer && activeComposer.form === replyForm) {
                     closeComposer(replyForm);
                 } else {
@@ -1751,7 +1751,7 @@
 
             var repliesButton = e.target.closest('[data-replies-toggle]');
             if (repliesButton) {
-                var replies = repliesButton.closest('.tc-comment').querySelector('.tc-comment__replies');
+                var replies = repliesButton.closest('.feed-post-comment').querySelector('.feed-post-comment-replies');
                 replies.hidden = !replies.hidden;
                 if (!replies.hidden && !replies._visibleReplyCount) {
                     appendReplyBatch(replies, repliesButton.closest('.feed-post'), false);
@@ -1768,7 +1768,7 @@
 
             var moreRepliesButton = e.target.closest('[data-replies-load-more]');
             if (moreRepliesButton) {
-                var replyThread = moreRepliesButton.closest('.tc-comment__replies');
+                var replyThread = moreRepliesButton.closest('.feed-post-comment-replies');
                 appendReplyBatch(replyThread, moreRepliesButton.closest('.feed-post'), true);
                 return;
             }
@@ -1791,7 +1791,7 @@
                 var postForReaction = reactionButton.closest('.feed-post');
                 var commentId = reactionButton.dataset.commentId;
                 var reactionType = reactionButton.getAttribute('data-comment-reaction');
-                var reactToggle = reactionButton.closest('.tc-comment__reaction-wrap')
+                var reactToggle = reactionButton.closest('.feed-post-comment-reaction-wrap')
                     .querySelector('[data-comment-react-toggle]');
                 hideCommentReactionPicker(reactToggle);
                 commentReactionLongPressToggle = null;
@@ -1807,16 +1807,16 @@
 
             var editButton = e.target.closest('[data-comment-edit]');
             if (editButton) {
-                var editComment = editButton.closest('.tc-comment');
+                var editComment = editButton.closest('.feed-post-comment');
                 var editPost = editButton.closest('.feed-post');
                 var editUrl = editPost.dataset.commentActionUrl.replace('__COMMENT_ID__', editButton.dataset.commentEdit);
                 var existingEditor = document.querySelector('[data-comment-edit-form]');
                 if (existingEditor) { closeCommentEditor(existingEditor); }
 
-                var commentText = editComment.querySelector('.tc-comment__bubble p');
-                var commentBubble = editComment.querySelector('.tc-comment__bubble');
-                var commentActions = editComment.querySelector('.tc-comment__actions');
-                var commentTime = editComment.querySelector('.tc-comment__time');
+                var commentText = editComment.querySelector('.feed-post-comment-bubble p');
+                var commentBubble = editComment.querySelector('.feed-post-comment-bubble');
+                var commentActions = editComment.querySelector('.feed-post-comment-actions');
+                var commentTime = editComment.querySelector('.feed-post-comment-time');
                 if (!commentText || !commentBubble) { return; }
 
                 if (activeComposer && editComment.contains(activeComposer.form)) {
@@ -1824,27 +1824,27 @@
                 }
 
                 var editForm = document.createElement('form');
-                editForm.className = 'tc-comment-edit-form';
+                editForm.className = 'feed-post-comment-edit-form';
                 editForm.dataset.commentEditForm = '';
                 editForm.innerHTML =
-                    '<div class="tc-comment-edit-input-wrap">' +
-                        '<div class="tc-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
+                    '<div class="feed-post-comment-edit-input-wrap">' +
+                        '<div class="feed-post-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
                         '<textarea name="content" data-comment-content rows="1" aria-label="Edit comment text" required></textarea>' +
-                        '<button type="button" class="tc-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
+                        '<button type="button" class="feed-post-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
                     '</div>' +
-                    '<div class="tc-comment-edit-footer">' +
-                        '<div class="tc-comment-edit-meta">' +
-                            '<small class="tc-comment-edit-error" data-comment-edit-error hidden></small>' +
+                    '<div class="feed-post-comment-edit-footer">' +
+                        '<div class="feed-post-comment-edit-meta">' +
+                            '<small class="feed-post-comment-edit-error" data-comment-edit-error hidden></small>' +
                         '</div>' +
-                        '<div class="tc-comment-edit-actions">' +
-                            '<button type="button" class="tc-comment-edit-cancel" data-comment-edit-cancel>Cancel</button>' +
-                            '<button type="submit" class="tc-comment-edit-save">Save</button>' +
+                        '<div class="feed-post-comment-edit-actions">' +
+                            '<button type="button" class="feed-post-comment-edit-cancel" data-comment-edit-cancel>Cancel</button>' +
+                            '<button type="submit" class="feed-post-comment-edit-save">Save</button>' +
                         '</div>' +
                     '</div>';
 
                 var textarea = editForm.querySelector('textarea[name="content"]');
                 var error = editForm.querySelector('[data-comment-edit-error]');
-                var saveButton = editForm.querySelector('.tc-comment-edit-save');
+                var saveButton = editForm.querySelector('.feed-post-comment-edit-save');
                 textarea.value = commentText.textContent;
                 commentText.hidden = true;
                 if (commentTime) { commentTime.hidden = true; }
@@ -1893,7 +1893,7 @@
             if (deleteButton) {
                 var deletePost = deleteButton.closest('.feed-post');
                 var deleteUrl = deletePost.dataset.commentActionUrl.replace('__COMMENT_ID__', deleteButton.dataset.commentDelete);
-                var deleteNode = deleteButton.closest('.tc-comment');
+                var deleteNode = deleteButton.closest('.feed-post-comment');
 
                 Swal.fire({
                     title: 'Delete comment?',
@@ -1905,12 +1905,12 @@
                     width: '360px',
                     padding: '1.1rem',
                     customClass: {
-                        popup: 'tc-comment-delete-popup',
-                        title: 'tc-comment-delete-title',
-                        htmlContainer: 'tc-comment-delete-text',
-                        actions: 'tc-comment-delete-actions',
-                        confirmButton: 'tc-comment-delete-confirm',
-                        cancelButton: 'tc-comment-delete-cancel'
+                        popup: 'feed-post-comment-delete-popup',
+                        title: 'feed-post-comment-delete-title',
+                        htmlContainer: 'feed-post-comment-delete-text',
+                        actions: 'feed-post-comment-delete-actions',
+                        confirmButton: 'feed-post-comment-delete-confirm',
+                        cancelButton: 'feed-post-comment-delete-cancel'
                     },
                     reverseButtons: true,
                     focusCancel: true
@@ -1943,7 +1943,7 @@
 
             switch (btn.dataset.action) {
                 case 'show-comments': {
-                    var commentsBox = post.querySelector('.tc-post__comments');
+                    var commentsBox = post.querySelector('.feed-post-comments');
                     if (commentsBox) {
                         commentsBox.hidden = !commentsBox.hidden;
                         if (commentsBox.hidden) {
@@ -1957,7 +1957,7 @@
                     break;
                 }
                 case 'comment': {
-                    var box = post.querySelector('.tc-post__comments');
+                    var box = post.querySelector('.feed-post-comments');
                     if (box) {
                         var form = mainComposer(post);
                         box.hidden = false;
@@ -1986,7 +1986,7 @@
         });
 
         document.body.addEventListener('mouseover', function (e) {
-            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var wrap = e.target.closest('.feed-post-comment-reaction-wrap');
             var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
             if (!toggle) { return; }
 
@@ -2000,7 +2000,7 @@
         });
 
         document.body.addEventListener('mouseout', function (e) {
-            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var wrap = e.target.closest('.feed-post-comment-reaction-wrap');
             var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
             if (!toggle || wrap.contains(e.relatedTarget)) { return; }
 
@@ -2017,7 +2017,7 @@
         });
 
         document.body.addEventListener('focusout', function (e) {
-            var wrap = e.target.closest('.tc-comment__reaction-wrap');
+            var wrap = e.target.closest('.feed-post-comment-reaction-wrap');
             var toggle = wrap && wrap.querySelector('[data-comment-react-toggle]');
             if (!toggle || wrap.contains(e.relatedTarget)) { return; }
             hideCommentReactionPicker(toggle);
@@ -2125,18 +2125,18 @@
         
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        var viewers = document.querySelectorAll('.post-pdf-viewer:not([data-rendered="true"])');
+        var viewers = document.querySelectorAll('.feed-post-document-preview:not([data-rendered="true"])');
 
         viewers.forEach(function (viewer) {
             viewer.dataset.rendered = "true";
             var url = viewer.dataset.pdfUrl;
-            var canvas = viewer.querySelector('.pdf-page-canvas');
-            var loader = viewer.querySelector('.pdf-loading-spinner');
-            var totalEl = viewer.querySelector('.pdf-page-total');
-            var currentEl = viewer.querySelector('.pdf-page-current');
+            var canvas = viewer.querySelector('.feed-post-document-preview-canvas');
+            var loader = viewer.querySelector('.feed-post-document-preview-loading');
+            var totalEl = viewer.querySelector('.feed-post-document-page-total');
+            var currentEl = viewer.querySelector('.feed-post-document-page-current');
         
-            var btnPrev = viewer.querySelector('.pdf-prev-btn');
-            var btnNext = viewer.querySelector('.pdf-next-btn');
+            var btnPrev = viewer.querySelector('.feed-post-document-preview-prev');
+            var btnNext = viewer.querySelector('.feed-post-document-preview-next');
 
             var pdfDoc = null;
             var pageNum = 1;
@@ -2244,15 +2244,15 @@
             if (!updateUrl) return;
 
             var allContainers = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
-            // var allContainers = document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]');
+            // var allContainers = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
             
 
             function applyPrivacyUI(val) {
                 allContainers.forEach(function (c) {
                     c.setAttribute('data-privacy', val);
-                    var icon = c.querySelector('.tc-privacy-display');
+                    var icon = c.querySelector('.feed-post-privacy-display');
                     if (icon && PRIVACY_ICONS[val]) {
-                        icon.className = 'fas ' + PRIVACY_ICONS[val] + ' tc-privacy-display';
+                        icon.className = 'fas ' + PRIVACY_ICONS[val] + ' feed-post-privacy-display';
                     }
                     c.querySelectorAll('[data-privacy-val]').forEach(function (item) {
                         item.classList.toggle('active', item.getAttribute('data-privacy-val') === val);
@@ -2295,22 +2295,22 @@
 
         // 2. GLOBAL CLICK CLEANUP FOR INLINE CAPTION EDITOR
         document.addEventListener('click', function (e) {
-            var activePicker = document.querySelector('.tc-emoji-picker-container');
+            var activePicker = document.querySelector('.feed-post-edit-emoji-picker');
             if (activePicker && activePicker.style.display === 'block') {
-                if (!activePicker.contains(e.target) && !e.target.closest('.tc-emoji-btn')) {
+                if (!activePicker.contains(e.target) && !e.target.closest('.feed-post-edit-emoji-button')) {
                     activePicker.style.display = 'none';
                 }
             }
 
-            var activeEditor = document.querySelector('.tc-inline-edit-wrapper');
+            var activeEditor = document.querySelector('.feed-post-edit-wrapper');
             if (activeEditor) {
                 var isInsideEditor = activeEditor.contains(e.target);
-                var isInsidePicker = e.target.closest('.tc-emoji-picker-container') || e.target.closest('.tc-emoji-btn');
+                var isInsidePicker = e.target.closest('.feed-post-edit-emoji-picker') || e.target.closest('.feed-post-edit-emoji-button');
                 var isDropdownAction = e.target.closest('.dropdown-menu') || e.target.closest('[data-bs-toggle="dropdown"]');
                 var isSwalAlert = e.target.closest('.swal2-container');
 
                 if (!isInsideEditor && !isInsidePicker && !isDropdownAction && !isSwalAlert) {
-                    var cancelBtn = activeEditor.querySelector('.tc-cancel-btn');
+                    var cancelBtn = activeEditor.querySelector('.feed-post-edit-cancel');
                     if (cancelBtn) cancelBtn.click();
                 }
             }
@@ -2349,18 +2349,18 @@
             }
 
             // Close existing editors gracefully
-            var existingEditor = document.querySelector('.tc-inline-edit-wrapper');
+            var existingEditor = document.querySelector('.feed-post-edit-wrapper');
             if (existingEditor) {
-                var cBtn = existingEditor.querySelector('.tc-cancel-btn');
+                var cBtn = existingEditor.querySelector('.feed-post-edit-cancel');
                 if (cBtn) cBtn.click();
-                if (document.querySelector('.tc-inline-edit-wrapper')) return;
+                if (document.querySelector('.feed-post-edit-wrapper')) return;
             }
 
-            var bodyDiv = post.querySelector('.tc-post__body');
-            var textDiv = post.querySelector('.tc-post__text');
+            var bodyDiv = post.querySelector('.feed-post-body');
+            var textDiv = post.querySelector('.feed-post-text');
             if (!textDiv || !bodyDiv) return;
 
-            var hasMedia = !!post.querySelector('.tc-media, .post-pdf-viewer, .tc-doc');
+            var hasMedia = !!post.querySelector('.feed-post-media, .feed-post-document-preview, .feed-post-document');
             var rawText = textDiv.dataset.rawText || '';
             var updateUrl = post.getAttribute('data-update-url') || post.dataset.updateUrl;
             if (!updateUrl || updateUrl === 'undefined') {
@@ -2372,31 +2372,31 @@
 
             textDiv.style.display = 'none';
             var wrapper = document.createElement('div');
-            wrapper.className = 'tc-inline-edit-wrapper mt-2';
+            wrapper.className = 'feed-post-edit-wrapper mt-2';
             
             wrapper.innerHTML =
                 '<div class="position-relative">' +
-                    '<textarea class="form-control tc-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; max-height: 320px; overflow-y: hidden; padding-right: 42px; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
-                    '<button type="button" class="btn btn-sm position-absolute tc-emoji-btn" style="bottom: 6px; right: 14px; background: transparent; border: none; z-index: 5;">' +
+                    '<textarea class="form-control feed-post-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; max-height: 320px; overflow-y: hidden; padding-right: 42px; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
+                    '<button type="button" class="btn btn-sm position-absolute feed-post-edit-emoji-button" style="bottom: 6px; right: 14px; background: transparent; border: none; z-index: 5;">' +
                         '<i class="far fa-smile text-secondary fs-5"></i>' +
                     '</button>' +
-                    '<div class="tc-emoji-picker-container position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
+                    '<div class="feed-post-edit-emoji-picker position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
                 '</div>' +
                 '<div class="d-flex align-items-center justify-content-between mt-1 gap-2">' +
-                    '<small class="text-danger tc-edit-error" hidden></small>' +
-                    '<small class="tc-char-counter tc-edit-char-count text-muted ms-auto">0 / ' + POST_MAX_CHARS + '</small>' +
+                    '<small class="text-danger feed-post-edit-error" hidden></small>' +
+                    '<small class="post-character-count feed-post-edit-character-count text-muted ms-auto">0 / ' + POST_MAX_CHARS + '</small>' +
                 '</div>' +
                 '<div class="d-flex justify-content-end mt-2">' +
-                    '<button type="button" class="btn btn-sm btn-link text-muted tc-cancel-btn me-2 text-decoration-none">Cancel</button>' +
-                    '<button type="button" class="btn btn-sm btn-primary tc-save-btn px-4 rounded-pill">Save</button>' +
+                    '<button type="button" class="btn btn-sm btn-link text-muted feed-post-edit-cancel me-2 text-decoration-none">Cancel</button>' +
+                    '<button type="button" class="btn btn-sm btn-primary feed-post-edit-save px-4 rounded-pill">Save</button>' +
                 '</div>';
 
             bodyDiv.insertBefore(wrapper, bodyDiv.firstChild);
 
-            var textarea = wrapper.querySelector('.tc-edit-textarea');
-            var saveBtn  = wrapper.querySelector('.tc-save-btn');
-            var errHint  = wrapper.querySelector('.tc-edit-error');
-            var countEl  = wrapper.querySelector('.tc-edit-char-count');
+            var textarea = wrapper.querySelector('.feed-post-edit-textarea');
+            var saveBtn  = wrapper.querySelector('.feed-post-edit-save');
+            var errHint  = wrapper.querySelector('.feed-post-edit-error');
+            var countEl  = wrapper.querySelector('.feed-post-edit-character-count');
             var serverError = '';
             var editCharCtrl = null;
 
@@ -2440,8 +2440,8 @@
             textarea.focus();
             textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
 
-            var emojiBtn = wrapper.querySelector('.tc-emoji-btn');
-            var emojiPicker = wrapper.querySelector('.tc-emoji-picker-container');
+            var emojiBtn = wrapper.querySelector('.feed-post-edit-emoji-button');
+            var emojiPicker = wrapper.querySelector('.feed-post-edit-emoji-picker');
             var isPickerLoaded = false;
 
             emojiBtn.addEventListener('click', function (ev) {
@@ -2483,7 +2483,7 @@
             }
 
             // Cancel
-            wrapper.querySelector('.tc-cancel-btn').addEventListener('click', function () {
+            wrapper.querySelector('.feed-post-edit-cancel').addEventListener('click', function () {
                 if (textarea.value.trim() !== rawText) {
                     Swal.fire({
                         title: 'Discard changes?',
@@ -2542,14 +2542,14 @@
                         textDiv.innerHTML = res.body.html;
                         textDiv.style.display = res.body.raw === '' ? 'none' : 'block';
 
-                        var editedTag = post.querySelector('.tc-post__edited-tag');
+                        var editedTag = post.querySelector('.feed-post-edited-tag');
                         if (editedTag) {
                             editedTag.classList.remove('d-none');
                             editedTag.style.display = 'inline-block';
                         }
 
                         closeEditor();
-                        var moreBtn = post.querySelector('.tc-post__more');
+                        var moreBtn = post.querySelector('.feed-post-more');
                         if (moreBtn) {
                             moreBtn.hidden = true;
                             moreBtn.textContent = 'See more';
@@ -2617,7 +2617,7 @@
                 }, function () {
                     // 1. OPTIMISTIC UI UPDATE: Feed aur Modal dono me se ek sath gayab karo
                     var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
-                    // var allInstances = document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]');
+                    // var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
                     
                     allInstances.forEach(function(inst) {
                         inst.style.transition = "opacity 0.2s ease, transform 0.2s ease";
@@ -2694,7 +2694,7 @@
 
         // Parse all media items from a post (supports 5th/6th hidden images via data-media JSON)
         function extractPostMediaItems(postNode) {
-            var mediaWrap = postNode.querySelector('.tc-media');
+            var mediaWrap = postNode.querySelector('.feed-post-media');
             if (!mediaWrap) return [];
 
             var rawJson = mediaWrap.getAttribute('data-media');
@@ -2706,7 +2706,7 @@
             }
 
             // Fallback to DOM elements if data-media attribute is absent
-            var domNodes = mediaWrap.querySelectorAll('.tc-media__item img, .tc-media__item video');
+            var domNodes = mediaWrap.querySelectorAll('.feed-post-media-item img, .feed-post-media-item video');
             return Array.from(domNodes).map(function (el) {
                 return {
                     type: el.tagName === 'VIDEO' ? 'video' : 'image',
@@ -2763,15 +2763,14 @@
 
         function restoreOriginalPost() {
             if (originalPostNode) {
-                var head = mediaDetails.querySelector('.tc-post__head');
-                var body = mediaDetails.querySelector('.tc-post__body');
-                var stats = mediaDetails.querySelector('.tc-post__stats');
-                var actions = mediaDetails.querySelector('.tc-post__actions');
-                var comments = mediaDetails.querySelector('.tc-post__comments');
+                var head = mediaDetails.querySelector('.feed-post-header');
+                var body = mediaDetails.querySelector('.feed-post-body');
+                var stats = mediaDetails.querySelector('.feed-post-stats');
+                var actions = mediaDetails.querySelector('.feed-post-actions');
+                var comments = mediaDetails.querySelector('.feed-post-comments');
 
-                var mediaWrap = originalPostNode.querySelector('.tc-media');
-                var pdfWrap = originalPostNode.querySelector('.post-pdf-viewer');
-                // var pdfWrap = originalPostNode.querySelector('.tc-pdf-viewer');
+                var mediaWrap = originalPostNode.querySelector('.feed-post-media');
+                var pdfWrap = originalPostNode.querySelector('.feed-post-document-preview');
 
                 var orderedNodes = [head, body, mediaWrap, pdfWrap, stats, actions, comments];
                 orderedNodes.forEach(function (node) {
@@ -2810,11 +2809,11 @@
                 currentPostId = postNode.getAttribute('data-post-id') || postNode.dataset.postId;
                 originalPostNode = postNode;
 
-                var head = postNode.querySelector('.tc-post__head');
-                var body = postNode.querySelector('.tc-post__body');
-                var stats = postNode.querySelector('.tc-post__stats');
-                var actions = postNode.querySelector('.tc-post__actions');
-                var comments = postNode.querySelector('.tc-post__comments');
+                var head = postNode.querySelector('.feed-post-header');
+                var body = postNode.querySelector('.feed-post-body');
+                var stats = postNode.querySelector('.feed-post-stats');
+                var actions = postNode.querySelector('.feed-post-actions');
+                var comments = postNode.querySelector('.feed-post-comments');
 
                 if (head) mediaDetails.appendChild(head);
 
@@ -2839,7 +2838,7 @@
 
             // Render Left Stage Media
             if (entry.type === 'video') {
-                var feedVid = postNode.querySelector('.tc-media__item video');
+                var feedVid = postNode.querySelector('.feed-post-media-item video');
                 if (feedVid) feedVid.pause();
                 mediaStage.innerHTML = '<video src="' + entry.url + '" controls controlsList="nodownload" autoplay class="img-fluid shadow" style="max-height: 100%; background: #000;"></video>';
             } else {
@@ -2850,7 +2849,7 @@
         if (feedList) {
             feedList.addEventListener('click', function (e) {
                 // Works even when clicking the "+2" overlay span inside the 4th tile
-                var tile = e.target.closest('.tc-media__item');
+                var tile = e.target.closest('.feed-post-media-item');
                 if (!tile) return;
 
                 e.preventDefault();
@@ -2952,7 +2951,7 @@
         if (!dock) {
             dock = document.createElement('div');
             dock.id = 'global-reaction-dock';
-            dock.className = 'tc-reaction-dock';
+            dock.className = 'feed-post-reaction-dock';
             dock.setAttribute('role', 'toolbar');
             dock.setAttribute('aria-label', 'Reactions');
 
@@ -2960,10 +2959,10 @@
                 var r = REACTIONS[type];
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'tc-reaction-dock__btn';
+                b.className = 'feed-post-reaction-dock-button';
                 b.setAttribute('data-reaction-pick', type);
                 b.setAttribute('aria-label', r.label);
-                b.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + type + ' tc-fb-rx--dock"></span><span class="tc-reaction-dock__label">' + r.label + '</span>';
+                b.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + ' feed-reaction-icon-dock"></span><span class="feed-post-reaction-dock-label">' + r.label + '</span>';
                 dock.appendChild(b);
             });
             document.body.appendChild(dock);
@@ -2999,7 +2998,7 @@
             clearTimeout(hoverOpenTimer);
             clearTimeout(hoverCloseTimer);
             dock.classList.remove('is-visible');
-            dock.querySelectorAll('.tc-reaction-dock__btn.is-active').forEach(function (el) {
+            dock.querySelectorAll('.feed-post-reaction-dock-button.is-active').forEach(function (el) {
                 el.classList.remove('is-active');
             });
             activeBtn = null;
@@ -3008,7 +3007,7 @@
 
         function getPostContainers(postId) {
             return Array.from(document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]'));
-            // return Array.from(document.querySelectorAll('.tc-post[data-post-id="' + postId + '"]'));
+            // return Array.from(document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]'));
         }
 
         function parseCountsMap(postEl) {
@@ -3049,7 +3048,7 @@
                     if (rMeta) {
                         likeBtn.classList.add('is-liked', rMeta.cls);
                         likeBtn.setAttribute('aria-pressed', 'true');
-                        if (iconSpan) iconSpan.innerHTML = '<span class="tc-fb-rx tc-fb-rx--' + userReaction + ' tc-fb-rx--btn"></span>';
+                        if (iconSpan) iconSpan.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + userReaction + ' feed-reaction-icon-btn"></span>';
                         if (labelSpan) labelSpan.textContent = rMeta.label;
                     } else {
                         likeBtn.setAttribute('aria-pressed', 'false');
@@ -3059,8 +3058,8 @@
                 }
 
                 // Update Stats Summary & Top-3 Stack
-                var summaryBtn = container.querySelector('.tc-reactions-summary');
-                var stackEl = container.querySelector('.tc-reaction-stack');
+                var summaryBtn = container.querySelector('.feed-post-reactions-summary');
+                var stackEl = container.querySelector('.feed-post-reaction-stack');
                 var counterEl = container.querySelector('.js-like-count');
 
                 if (counterEl) {
@@ -3076,7 +3075,7 @@
                     var badgesToRender = (safeCount > 0 && topReactions && topReactions.length) ? topReactions : (safeCount > 0 ? ['like'] : []);
                     stackEl.innerHTML = badgesToRender.map(function (rType) {
                         var m = REACTIONS[rType];
-                        return m ? '<span class="tc-reaction-badge" title="' + m.label + '"><span class="tc-fb-rx tc-fb-rx--' + rType + '"></span></span>' : '';
+                        return m ? '<span class="feed-post-reaction-badge" title="' + m.label + '"><span class="feed-reaction-icon feed-reaction-icon-' + rType + '"></span></span>' : '';
                     }).join('');
                 }
             });
@@ -3239,7 +3238,7 @@
             if (longPressActive && dock.classList.contains('is-visible')) {
                 var hoveredEl = document.elementFromPoint(touch.clientX, touch.clientY);
                 var pickBtn = hoveredEl ? hoveredEl.closest('[data-reaction-pick]') : null;
-                dock.querySelectorAll('.tc-reaction-dock__btn').forEach(function (b) {
+                dock.querySelectorAll('.feed-post-reaction-dock-button').forEach(function (b) {
                     b.classList.toggle('is-active', b === pickBtn);
                 });
             }
@@ -3250,7 +3249,7 @@
             touchHoldTimer = null;
 
             if (longPressActive) {
-                var activePick = dock.querySelector('.tc-reaction-dock__btn.is-active');
+                var activePick = dock.querySelector('.feed-post-reaction-dock-button.is-active');
                 if (activePick && activePost) {
                     e.preventDefault();
                     var pickedType = activePick.getAttribute('data-reaction-pick');
@@ -3366,12 +3365,12 @@
                 var rMeta = REACTIONS[u.reaction] || REACTIONS.like;
                 var actionHtml = u.is_self
                     ? '<span class="badge rounded-pill bg-secondary-subtle text-secondary px-3 py-1">You</span>'
-                    : '<button type="button" class="tc-follow" data-follow="' + u.id + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>';
+                    : '<button type="button" class="people-suggestions-follow" data-follow="' + u.id + '">' + (u.is_following ? 'Following' : 'Follow') + '</button>';
 
                 return '<div class="likes-user-row">' +
                     '<div class="likes-avatar-wrap">' +
                         '<img src="' + escapeHtml(u.avatar) + '" alt="" class="user-avatar avatar-md" loading="lazy">' +
-                        '<span class="likes-avatar-badge" title="' + rMeta.label + '"><span class="tc-fb-rx tc-fb-rx--' + u.reaction + '"></span></span>' +
+                        '<span class="likes-avatar-badge" title="' + rMeta.label + '"><span class="feed-reaction-icon feed-reaction-icon-' + u.reaction + '"></span></span>' +
                     '</div>' +
                     '<div class="likes-user-info">' +
                         '<span class="likes-user-name">' + escapeHtml(u.name) + '</span>' +
@@ -3424,7 +3423,7 @@
                 Object.keys(counts).forEach(function (rType) {
                     if (counts[rType] > 0 && REACTIONS[rType]) {
                         tabsHtml += '<button type="button" class="likes-tab" data-likes-tab="' + rType + '">' +
-                            '<span class="tc-fb-rx tc-fb-rx--' + rType + '"></span> <span>' + counts[rType] + '</span>' +
+                            '<span class="feed-reaction-icon feed-reaction-icon-' + rType + '"></span> <span>' + counts[rType] + '</span>' +
                         '</button>';
                     }
                 });

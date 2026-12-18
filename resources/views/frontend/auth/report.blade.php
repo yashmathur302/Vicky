@@ -1,4 +1,4 @@
-@extends('layouts.frontend.guest')
+﻿@extends('layouts.frontend.guest')
 
 @section('title', 'Report Activity')
 
@@ -25,14 +25,14 @@
         {{-- <p class="auth-subtitle">Did not request a password reset? Describe what happened and our team will investigate.</p> --}}
 
        @if (session('success'))
-        <div class="alert alert-success alert-dismissible fade show small" role="alert">
+        <div class="alert app-alert app-alert-success app-alert-dismissible fade show small" role="alert">
             <i class="fas fa-check-circle me-1" aria-hidden="true"></i> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
        @endif
 
        @if (session('error') || $errors->any())
-        <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+        <div class="alert app-alert app-alert-danger app-alert-dismissible fade show small" role="alert">
             <i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i> {{ session('error') ?: $errors->first() }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>

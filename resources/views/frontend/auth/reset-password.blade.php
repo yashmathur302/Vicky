@@ -1,4 +1,4 @@
-@extends('layouts.frontend.guest')
+﻿@extends('layouts.frontend.guest')
 
 @section('title', 'Reset Password')
 
@@ -26,7 +26,7 @@
         
 
         @if (session('error') || $errors->any())
-        <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+        <div class="alert app-alert app-alert-danger app-alert-dismissible fade show small" role="alert">
             <i class="fas fa-exclamation-circle me-1" aria-hidden="true"></i> {{ session('error') ?: $errors->first() }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>

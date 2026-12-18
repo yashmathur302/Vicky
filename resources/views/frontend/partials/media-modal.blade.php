@@ -1,4 +1,4 @@
-<div class="modal fade tc-modal post-media-modal" id="feedMediaModal" tabindex="-1" aria-label="Post media preview" aria-hidden="true">
+﻿<div class="modal fade app-modal post-media-modal" id="feedMediaModal" tabindex="-1" aria-label="Post media preview" aria-hidden="true">
     
     <div class="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-centered">
         <div class="modal-content border-0 overflow-hidden">
