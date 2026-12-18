@@ -333,6 +333,8 @@ class UserController extends Controller
                 $postCommentIds = DB::table('post_comments')->whereIn('post_id', $userPostIds)->select('id');
                 DB::table('comment_reactions')->whereIn('comment_id', $postCommentIds)->delete();
                 DB::table('post_comments')->whereIn('post_id', $userPostIds)->delete();
+
+                // FOR FUTURE 
                 // DB::table('post_shares')->whereIn('post_id', $userPostIds)->delete();
 
                 Post::whereIn('id', $userPostIds)->delete();
@@ -372,7 +374,7 @@ class UserController extends Controller
 
             DB::table('comment_reactions')->where('user_id', $user->id)->delete();
 
-            //shares of other people postss
+            //FOR FUTURE shares of other people postss
             // $sharesPerPost = DB::table('post_shares')
             //     ->where('user_id', $user->id)
             //     ->select('post_id', DB::raw('COUNT(*) as total'))
