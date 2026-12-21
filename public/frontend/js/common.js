@@ -155,7 +155,7 @@
         elements.forEach(function(text) {
             text.dataset.checked = '1';
             if (text.scrollHeight > text.clientHeight + 1) {
-                var moreBtn = text.parentNode.querySelector('.feed-post-more');
+                var moreBtn = text.parentNode.querySelector('.feed-post-see-more');
                 if (moreBtn) { 
                     moreBtn.hidden = false; 
                 }

@@ -103,21 +103,21 @@ Post
 
 <div class="create-post-attachment-preview" id="attachmentLightbox" role="dialog" aria-modal="true" aria-label="Attachment preview" hidden>
     
-<div class="create-post-preview-bar">
-    <span  class="create-post-preview-title" id="lightboxTitle"></span>
-    <span class="create-post-preview-count" id="lightboxCount"></span>
-    <button type="button" class="create-post-preview-button"  id="lightboxCloseBtn" aria-label="Close preview">
+<div class="create-post-attachment-preview-bar">
+    <span  class="create-post-attachment-preview-title" id="lightboxTitle"></span>
+    <span class="create-post-attachment-preview-count" id="lightboxCount"></span>
+    <button type="button" class="create-post-attachment-preview-button"  id="lightboxCloseBtn" aria-label="Close preview">
         <i class="fas fa-xmark"></i>
     </button>
 </div>
 
-<button type="button"  class="create-post-preview-button create-post-preview-navigation create-post-preview-prev" id="lightboxPrevBtn" aria-label="Previous">
+<button type="button"  class="create-post-attachment-preview-button create-post-attachment-preview-navigation create-post-attachment-preview-prev" id="lightboxPrevBtn" aria-label="Previous">
     <i class="fas fa-chevron-left"></i>
 </button>
 
-<div class="create-post-preview-stage" id="lightboxStage"></div>
+<div class="create-post-attachment-preview-stage" id="lightboxStage"></div>
                     
-<button type="button" class="create-post-preview-button create-post-preview-navigation create-post-preview-next" id="lightboxNextBtn" aria-label="Next">
+<button type="button" class="create-post-attachment-preview-button create-post-attachment-preview-navigation create-post-attachment-preview-next" id="lightboxNextBtn" aria-label="Next">
     <i  class="fas fa-chevron-right"></i>
 </button>
 </div>

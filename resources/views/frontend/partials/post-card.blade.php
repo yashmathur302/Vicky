@@ -98,7 +98,7 @@
              @if ($post['raw_caption'] === '') hidden @endif>
             {!! $post['linked_caption'] !!}
         </div>
-        <button type="button" class="feed-post-more" data-action="more" hidden>See more</button>
+        <button type="button" class="feed-post-see-more" data-action="more" hidden>See more</button>
     </div>
 
     @if (!empty($post['shown_media']))

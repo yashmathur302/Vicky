@@ -335,7 +335,7 @@ function initInlineEdit() {
                         }
 
                         closeEditor();
-                        var moreBtn = post.querySelector('.feed-post-more');
+                        var moreBtn = post.querySelector('.feed-post-see-more');
                         if (moreBtn) {
                             moreBtn.hidden = true;
                             moreBtn.textContent = 'See more';

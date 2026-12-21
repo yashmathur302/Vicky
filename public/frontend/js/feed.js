@@ -65,7 +65,7 @@ function initFeed() {
         //     list.querySelectorAll('.feed-post-text:not([data-checked])').forEach(function (text) {
         //         text.dataset.checked = '1';
         //         if (text.scrollHeight > text.clientHeight + 1) {
-        //             var more = text.parentNode.querySelector('.feed-post-more');
+        //             var more = text.parentNode.querySelector('.feed-post-see-more');
         //             if (more) { more.hidden = false; }
         //         }
         //     });

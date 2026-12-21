@@ -238,7 +238,7 @@ function initCreatePost() {
 
         function buildFilePanel(it) {
             var panel = document.createElement('div');
-            panel.className = 'create-post-preview-file-card';
+            panel.className = 'create-post-attachment-preview-file-card';
 
             var icon = document.createElement('i');
             icon.className = 'fas fa-file-lines';

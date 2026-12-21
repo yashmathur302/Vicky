@@ -83,7 +83,7 @@
                 </div>
             </div>
 
-            <div class="auth-terms-row mt-3 mb-4">
+            <div class="auth-register-terms mt-3 mb-4">
                 <label class="auth-terms-check" for="terms">
                     <input type="checkbox" name="terms" id="terms" value="1" @checked(old('terms')) required>
                     <span> I agree to the 

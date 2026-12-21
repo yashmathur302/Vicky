@@ -22,60 +22,60 @@ function initPostReactions() {
         var touchStartPos = { x: 0, y: 0 };
         var inflightControllers = {};
 
-        // Build Single Global Reaction Dock in document.body (Never clipped by modals)
-        var dock = document.getElementById('global-reaction-dock');
-        if (!dock) {
-            dock = document.createElement('div');
-            dock.id = 'global-reaction-dock';
-            dock.className = 'reaction-dock';
-            dock.setAttribute('role', 'toolbar');
-            dock.setAttribute('aria-label', 'Reactions');
+        // Build Single Global Reaction Picker in document.body (Never clipped by modals)
+        var picker = document.getElementById('global-reaction-picker');
+        if (!picker) {
+            picker = document.createElement('div');
+            picker.id = 'global-reaction-picker';
+            picker.className = 'reaction-picker';
+            picker.setAttribute('role', 'toolbar');
+            picker.setAttribute('aria-label', 'Reactions');
 
             REACTION_KEYS.forEach(function (type) {
                 var r = REACTIONS[type];
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'reaction-dock-button';
+                b.className = 'reaction-picker-button';
                 b.setAttribute('data-reaction-pick', type);
                 b.setAttribute('aria-label', r.label);
-                b.innerHTML = '<span class="reaction-icon reaction-icon-' + type + ' reaction-icon-dock"></span><span class="reaction-dock-label">' + r.label + '</span>';
-                dock.appendChild(b);
+                b.innerHTML = '<span class="reaction-icon reaction-icon-' + type + ' reaction-icon-picker"></span><span class="reaction-picker-label">' + r.label + '</span>';
+                picker.appendChild(b);
             });
-            document.body.appendChild(dock);
+            document.body.appendChild(picker);
         }
 
-        function positionDock(btn) {
+        function positionPicker(btn) {
             if (!btn) return;
             var rect = btn.getBoundingClientRect();
-            var dockWidth = dock.offsetWidth || 292;
-            var dockHeight = dock.offsetHeight || 54;
+            var pickerWidth = picker.offsetWidth || 292;
+            var pickerHeight = picker.offsetHeight || 54;
 
-            var left = rect.left + (rect.width / 2) - (dockWidth / 2);
-            left = Math.max(10, Math.min(left, window.innerWidth - dockWidth - 10));
+            var left = rect.left + (rect.width / 2) - (pickerWidth / 2);
+            left = Math.max(10, Math.min(left, window.innerWidth - pickerWidth - 10));
 
-            var top = rect.top - dockHeight - 10;
+            var top = rect.top - pickerHeight - 10;
             if (top < 12) {
                 top = rect.bottom + 10;
             }
 
-            // Stays in JS: the dock is placed at the pressed button's position.
-            dock.style.left = Math.round(left) + 'px';
-            dock.style.top = Math.round(top) + 'px';
+            // Stays in JS: the picker is placed at the pressed button's position.
+            picker.style.left = Math.round(left) + 'px';
+            picker.style.top = Math.round(top) + 'px';
         }
 
-        function showDock(btn) {
+        function showPicker(btn) {
             clearTimeout(hoverCloseTimer);
             activeBtn = btn;
             activePost = btn.closest('.feed-post');
-            positionDock(btn);
-            dock.classList.add('is-visible');
+            positionPicker(btn);
+            picker.classList.add('is-visible');
         }
 
-        function hideDock() {
+        function hidePicker() {
             clearTimeout(hoverOpenTimer);
             clearTimeout(hoverCloseTimer);
-            dock.classList.remove('is-visible');
-            dock.querySelectorAll('.reaction-dock-button.is-active').forEach(function (el) {
+            picker.classList.remove('is-visible');
+            picker.querySelectorAll('.reaction-picker-button.is-active').forEach(function (el) {
                 el.classList.remove('is-active');
             });
             activeBtn = null;
@@ -242,32 +242,32 @@ function initPostReactions() {
             });
         }
 
-        // 2. Desktop Hover Events for Reaction Dock
+        // 2. Desktop Hover Events for Reaction Picker
         document.body.addEventListener('mouseover', function (e) {
             var likeBtn = e.target.closest('[data-action="like"]');
             if (likeBtn) {
                 clearTimeout(hoverCloseTimer);
-                if (!dock.classList.contains('is-visible') || activeBtn !== likeBtn) {
+                if (!picker.classList.contains('is-visible') || activeBtn !== likeBtn) {
                     clearTimeout(hoverOpenTimer);
                     hoverOpenTimer = setTimeout(function () {
-                        showDock(likeBtn);
+                        showPicker(likeBtn);
                     }, 320);
                 }
                 return;
             }
-            if (e.target.closest('#global-reaction-dock')) {
+            if (e.target.closest('#global-reaction-picker')) {
                 clearTimeout(hoverCloseTimer);
             }
         });
 
         document.body.addEventListener('mouseout', function (e) {
             var likeBtn = e.target.closest('[data-action="like"]');
-            var inDock = e.target.closest('#global-reaction-dock');
-            if (likeBtn || inDock) {
+            var inPicker = e.target.closest('#global-reaction-picker');
+            if (likeBtn || inPicker) {
                 clearTimeout(hoverOpenTimer);
                 clearTimeout(hoverCloseTimer);
                 hoverCloseTimer = setTimeout(function () {
-                    hideDock();
+                    hidePicker();
                 }, 280);
             }
         });
@@ -276,8 +276,8 @@ function initPostReactions() {
         document.body.addEventListener('touchstart', function (e) {
             var likeBtn = e.target.closest('[data-action="like"]');
             if (!likeBtn) {
-                if (dock.classList.contains('is-visible') && !e.target.closest('#global-reaction-dock')) {
-                    hideDock();
+                if (picker.classList.contains('is-visible') && !e.target.closest('#global-reaction-picker')) {
+                    hidePicker();
                 }
                 return;
             }
@@ -292,7 +292,7 @@ function initPostReactions() {
                 if (navigator.vibrate) {
                     try { navigator.vibrate(15); } catch (err) {}
                 }
-                showDock(likeBtn);
+                showPicker(likeBtn);
             }, 380);
         }, { passive: true });
 
@@ -311,11 +311,11 @@ function initPostReactions() {
                 return;
             }
 
-            // If dock is open during touch-drag, highlight emoji under finger
-            if (longPressActive && dock.classList.contains('is-visible')) {
+            // If picker is open during touch-drag, highlight emoji under finger
+            if (longPressActive && picker.classList.contains('is-visible')) {
                 var hoveredEl = document.elementFromPoint(touch.clientX, touch.clientY);
                 var pickBtn = hoveredEl ? hoveredEl.closest('[data-reaction-pick]') : null;
-                dock.querySelectorAll('.reaction-dock-button').forEach(function (b) {
+                picker.querySelectorAll('.reaction-picker-button').forEach(function (b) {
                     b.classList.toggle('is-active', b === pickBtn);
                 });
             }
@@ -326,12 +326,12 @@ function initPostReactions() {
             touchHoldTimer = null;
 
             if (longPressActive) {
-                var activePick = dock.querySelector('.reaction-dock-button.is-active');
+                var activePick = picker.querySelector('.reaction-picker-button.is-active');
                 if (activePick && activePost) {
                     e.preventDefault();
                     var pickedType = activePick.getAttribute('data-reaction-pick');
                     var targetPost = activePost;
-                    hideDock();
+                    hidePicker();
                     submitReaction(targetPost, pickedType);
                 }
             }
@@ -339,21 +339,21 @@ function initPostReactions() {
 
         // Prevent context menu on long press over Like button
         document.body.addEventListener('contextmenu', function (e) {
-            if (e.target.closest('[data-action="like"]') || e.target.closest('#global-reaction-dock')) {
+            if (e.target.closest('[data-action="like"]') || e.target.closest('#global-reaction-picker')) {
                 e.preventDefault();
             }
         });
 
-        // 4. Click Handling: Main Like Button & Dock Reaction Buttons
+        // 4. Click Handling: Main Like Button & Picker Reaction Buttons
         document.body.addEventListener('click', function (e) {
-            // A. User clicked a specific reaction inside the floating dock
+            // A. User clicked a specific reaction inside the floating picker
             var pickBtn = e.target.closest('[data-reaction-pick]');
             if (pickBtn) {
                 e.preventDefault();
                 e.stopPropagation();
                 var chosenType = pickBtn.getAttribute('data-reaction-pick');
                 var postToReact = activePost;
-                hideDock();
+                hidePicker();
                 if (postToReact) {
                     submitReaction(postToReact, chosenType);
                 }
@@ -369,7 +369,7 @@ function initPostReactions() {
                     return;
                 }
                 clearTimeout(hoverOpenTimer);
-                hideDock();
+                hidePicker();
 
                 var postEl = likeBtn.closest('.feed-post');
                 if (!postEl) return;
@@ -405,15 +405,15 @@ function initPostReactions() {
                 return;
             }
 
-            if (dock.classList.contains('is-visible') && !e.target.closest('#global-reaction-dock')) {
-                hideDock();
+            if (picker.classList.contains('is-visible') && !e.target.closest('#global-reaction-picker')) {
+                hidePicker();
             }
         });
 
         window.addEventListener('scroll', function () {
-            if (dock.classList.contains('is-visible')) hideDock();
+            if (picker.classList.contains('is-visible')) hidePicker();
         }, { passive: true, capture: true });
-        window.addEventListener('resize', hideDock);
+        window.addEventListener('resize', hidePicker);
 
         // 5. Likes List Modal with Separated Reaction Tabs & Stacked Modal Support
         var likesModalEl = document.getElementById('postLikesModal');

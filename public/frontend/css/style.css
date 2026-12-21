@@ -578,7 +578,7 @@ input[type="password"]::-ms-clear {
 }
 
 .auth-login-options,
-.auth-terms-row {
+.auth-register-terms {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1684,7 +1684,7 @@ input[type="password"]::-ms-clear {
   background: rgba(0, 0, 0, .92);
 }
 
-.create-post-preview-bar {
+.create-post-attachment-preview-bar {
   position: absolute;
   top: 0;
   right: 0;
@@ -1697,7 +1697,7 @@ input[type="password"]::-ms-clear {
   color: #fff;
 }
 
-.create-post-preview-title {
+.create-post-attachment-preview-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1705,12 +1705,12 @@ input[type="password"]::-ms-clear {
   white-space: nowrap;
 }
 
-.create-post-preview-count {
+.create-post-attachment-preview-count {
   color: rgba(255, 255, 255, .7);
   font-size: .85rem;
 }
 
-.create-post-preview-button {
+.create-post-attachment-preview-button {
   display: grid;
   place-items: center;
   width: 40px;
@@ -1722,26 +1722,26 @@ input[type="password"]::-ms-clear {
   color: #fff;
 }
 
-.create-post-preview-button:hover {
+.create-post-attachment-preview-button:hover {
   background: rgba(255, 255, 255, .28);
 }
 
-.create-post-preview-navigation {
+.create-post-attachment-preview-navigation {
   position: absolute;
   top: 50%;
   z-index: 2;
   transform: translateY(-50%);
 }
 
-.create-post-preview-prev {
+.create-post-attachment-preview-prev {
   left: 16px;
 }
 
-.create-post-preview-next {
+.create-post-attachment-preview-next {
   right: 16px;
 }
 
-.create-post-preview-stage {
+.create-post-attachment-preview-stage {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1750,14 +1750,14 @@ input[type="password"]::-ms-clear {
   padding: 64px 72px 24px;
 }
 
-.create-post-preview-stage img,
-.create-post-preview-stage video {
+.create-post-attachment-preview-stage img,
+.create-post-attachment-preview-stage video {
   max-width: 100%;
   max-height: 100%;
   border-radius: var(--theme-radius-sm);
 }
 
-.create-post-preview-stage iframe {
+.create-post-attachment-preview-stage iframe {
   width: min(1000px, 100%);
   height: 100%;
   border: 0;
@@ -1765,7 +1765,7 @@ input[type="password"]::-ms-clear {
   background: #fff;
 }
 
-.create-post-preview-file-card {
+.create-post-attachment-preview-file-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1775,29 +1775,29 @@ input[type="password"]::-ms-clear {
   text-align: center;
 }
 
-.create-post-preview-file-card i {
+.create-post-attachment-preview-file-card i {
   color: var(--theme-primary);
   font-size: 4rem;
 }
 
-.create-post-preview-file-card strong {
+.create-post-attachment-preview-file-card strong {
   overflow-wrap: anywhere;
 }
 
-.create-post-preview-file-card small {
+.create-post-attachment-preview-file-card small {
   color: rgba(255, 255, 255, .7);
 }
 
 @media (max-width: 575.98px) {
-  .create-post-preview-stage {
+  .create-post-attachment-preview-stage {
     padding: 64px 12px 24px;
   }
 
-  .create-post-preview-prev {
+  .create-post-attachment-preview-prev {
     left: 6px;
   }
 
-  .create-post-preview-next {
+  .create-post-attachment-preview-next {
     right: 6px;
   }
 }
@@ -1977,7 +1977,7 @@ input[type="password"]::-ms-clear {
   line-clamp: unset;
 }
 
-.feed-post-more {
+.feed-post-see-more {
   padding: 0;
   border: 0;
   background: none;
@@ -2275,7 +2275,7 @@ input[type="password"]::-ms-clear {
   transform: translateY(-1px);
 }
 
-.reaction-icon-dock {
+.reaction-icon-picker {
   width: 28px;
   height: 28px;
   filter: drop-shadow(0 3px 6px rgba(15, 23, 42, .18));
@@ -2366,7 +2366,7 @@ input[type="password"]::-ms-clear {
 }
 
 
-.reaction-dock {
+.reaction-picker {
   position: fixed;
   z-index: var(--theme-z-popover);
   display: flex;
@@ -2385,13 +2385,13 @@ input[type="password"]::-ms-clear {
   -webkit-touch-callout: none;
 }
 
-.reaction-dock.is-visible {
+.reaction-picker.is-visible {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
-.reaction-dock-button {
+.reaction-picker-button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2402,20 +2402,20 @@ input[type="password"]::-ms-clear {
   cursor: pointer;
 }
 
-.reaction-dock-button:hover .reaction-icon-dock,
-.reaction-dock-button.is-active .reaction-icon-dock {
+.reaction-picker-button:hover .reaction-icon-picker,
+.reaction-picker-button.is-active .reaction-icon-picker {
   transform: translateY(-6px) scale(1.25);
 }
 
-.reaction-dock-label {
+.reaction-picker-label {
   color: var(--theme-text-muted);
   font-size: .68rem;
   font-weight: 500;
   line-height: 1.1;
 }
 
-.reaction-dock-button:hover .reaction-dock-label,
-.reaction-dock-button.is-active .reaction-dock-label {
+.reaction-picker-button:hover .reaction-picker-label,
+.reaction-picker-button.is-active .reaction-picker-label {
   color: var(--theme-text);
   font-weight: 500;
 }
