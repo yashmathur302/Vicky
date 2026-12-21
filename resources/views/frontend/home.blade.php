@@ -14,7 +14,7 @@
             <div class="feed-create-post-header">
                 <img src="{{ $user->avatar_url }}" alt="" class="user-avatar avatar-sm">
                 <button type="button" class="feed-create-post-prompt" data-bs-toggle="modal"
-                    data-bs-target="#createPostModal"> What do you have in mind, {{ $user->first_name ?: 'there' }}?
+                    data-bs-target="#createPostModal"> What do you have in mind, {{ $user->name ?: 'there' }}?
                  </button> 
             </div>
 
