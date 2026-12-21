@@ -20,8 +20,8 @@
         <i class="fas fa-comments"></i><span class="d-none d-sm-inline">Chat</span>
     </button>
 
-    <div class="dropdown-menu dropdown-menu-end dropdown-menu-panel chat-widget-panel">
-        <div class="dropdown-menu-header">Chats</div>
+    <div class="dropdown-menu dropdown-menu-end app-dropdown chat-widget-panel">
+        <div class="app-dropdown-header">Chats</div>
 
         <ul class="nav nav-pills chat-widget-tabs" role="tablist">
             <li class="nav-item" role="presentation">
@@ -32,13 +32,13 @@
             </li>
         </ul>
 
-        <div class="tab-content dropdown-menu-content chat-widget-content">
+        <div class="tab-content app-dropdown-content chat-widget-content">
             <div class="tab-pane fade show active" id="chatFriends" role="tabpanel">
                 @foreach ($chatFriends as $friend)
                     <a href="#" class="chat-widget-row">
-                        <span class="sidebar-avatar-wrap">
+                        <span class="avatar-wrap">
                             <img src="{{ $chatAvatar }}" alt="" class="user-avatar avatar-sm">
-                            @if ($friend['online'])<span class="sidebar-online-status" aria-label="Online"></span>@endif
+                            @if ($friend['online'])<span class="avatar-online-status" aria-label="Online"></span>@endif
                         </span>
                         <span>{{ $friend['name'] }}</span>
                     </a>

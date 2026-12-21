@@ -83,9 +83,9 @@ function initInlineEdit() {
         // 2. GLOBAL CLICK CLEANUP FOR INLINE CAPTION EDITOR
         document.addEventListener('click', function (e) {
             var activePicker = document.querySelector('.feed-post-edit-emoji-picker');
-            if (activePicker && activePicker.style.display === 'block') {
+            if (activePicker && !activePicker.hidden) {
                 if (!activePicker.contains(e.target) && !e.target.closest('.feed-post-edit-emoji-button')) {
-                    activePicker.style.display = 'none';
+                    activePicker.hidden = true;
                 }
             }
 
@@ -157,17 +157,17 @@ function initInlineEdit() {
                 }
             }
 
-            textDiv.style.display = 'none';
+            textDiv.hidden = true;
             var wrapper = document.createElement('div');
             wrapper.className = 'feed-post-edit-wrapper mt-2';
             
             wrapper.innerHTML =
                 '<div class="position-relative">' +
-                    '<textarea class="form-control feed-post-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?" style="resize: none; max-height: 320px; overflow-y: hidden; padding-right: 42px; border: 1px solid rgba(128,128,128,0.3); border-radius: 8px;"></textarea>' +
-                    '<button type="button" class="btn btn-sm position-absolute feed-post-edit-emoji-button" style="bottom: 6px; right: 14px; background: transparent; border: none; z-index: 5;">' +
+                    '<textarea class="form-control feed-post-edit-textarea bg-transparent text-body" rows="2" placeholder="What\'s on your mind?"></textarea>' +
+                    '<button type="button" class="btn btn-sm position-absolute feed-post-edit-emoji-button">' +
                         '<i class="far fa-smile text-secondary fs-5"></i>' +
                     '</button>' +
-                    '<div class="feed-post-edit-emoji-picker position-absolute shadow-lg bg-white" style="display: none; bottom: 45px; right: 0; z-index: 9999; border-radius: 10px;"></div>' +
+                    '<div class="feed-post-edit-emoji-picker position-absolute shadow-lg bg-white" hidden></div>' +
                 '</div>' +
                 '<div class="d-flex align-items-center justify-content-between mt-1 gap-2">' +
                     '<small class="text-danger feed-post-edit-error" hidden></small>' +
@@ -261,12 +261,12 @@ function initInlineEdit() {
                         return;
                     }
                 }
-                emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
+                emojiPicker.hidden = !emojiPicker.hidden;
             });
 
             function closeEditor() {
                 wrapper.remove();
-                if (rawText !== '') textDiv.style.display = 'block';
+                if (rawText !== '') textDiv.hidden = false;
             }
 
             // Cancel
@@ -327,12 +327,11 @@ function initInlineEdit() {
                         rawText = res.body.raw;
                         textDiv.dataset.rawText = res.body.raw;
                         textDiv.innerHTML = res.body.html;
-                        textDiv.style.display = res.body.raw === '' ? 'none' : 'block';
+                        textDiv.hidden = res.body.raw === '';
 
                         var editedTag = post.querySelector('.feed-post-edited-tag');
                         if (editedTag) {
                             editedTag.classList.remove('d-none');
-                            editedTag.style.display = 'inline-block';
                         }
 
                         closeEditor();
@@ -406,15 +405,20 @@ function initInlineEdit() {
                     var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
                     // var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
                     
-                    allInstances.forEach(function(inst) {
-                        inst.style.transition = "opacity 0.2s ease, transform 0.2s ease";
-                        inst.style.opacity = "0";
-                        inst.style.transform = "scale(0.95)";
-                    });
-                    
-                    var instantHideTimeout = setTimeout(() => { 
-                        allInstances.forEach(function(inst) { inst.style.display = 'none'; }); 
+                    // Fade-out comes from .feed-post.is-removing in style.css.
+                    allInstances.forEach(function(inst) { inst.classList.add('is-removing'); });
+
+                    var instantHideTimeout = setTimeout(() => {
+                        allInstances.forEach(function(inst) { inst.hidden = true; });
                     }, 200);
+
+                    function restoreInstances() {
+                        clearTimeout(instantHideTimeout);
+                        allInstances.forEach(function(inst) {
+                            inst.hidden = false;
+                            inst.classList.remove('is-removing');
+                        });
+                    }
 
                     // NAYA LOGIC: Agar click karte waqt Media Modal open tha, toh usko band kar do
                     var mediaModalEl = document.getElementById('feedMediaModal');
@@ -434,22 +438,12 @@ function initInlineEdit() {
                             allInstances.forEach(function(inst) { inst.remove(); }); // Sab jagah se permanently delete
                             window.showToastMessage('success', res.body.message);
                         } else {
-                            clearTimeout(instantHideTimeout);
-                            allInstances.forEach(function(inst) {
-                                inst.style.display = 'block';
-                                inst.style.opacity = "1";
-                                inst.style.transform = "scale(1)";
-                            });
+                            restoreInstances();
                             window.showToastMessage('error', res.body.message || 'Error deleting post.');
                         }
                     })
                     .catch(err => {
-                        clearTimeout(instantHideTimeout);
-                        allInstances.forEach(function(inst) {
-                            inst.style.display = 'block';
-                            inst.style.opacity = "1";
-                            inst.style.transform = "scale(1)";
-                        });
+                        restoreInstances();
                         window.showToastMessage('error', 'Network error. Try again later.');
                     });
                 });

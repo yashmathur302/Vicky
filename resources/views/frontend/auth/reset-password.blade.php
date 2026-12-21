@@ -39,35 +39,35 @@
             <input type="hidden" name="token" value="{{ $token }}">
             <input type="hidden" name="email" value="{{ $email }}">
             <input type="hidden" name="logout_all_devices" id="logout_all_devices" value="0">
-            <div class="field-group">    
-              <label class="field-label" for="password">New Password <span class="text-danger">*</span></label>
-                <div class="password-box">
-                <input class="field-input" id="password" name="password" type="password"
+            <div class="auth-field-group">    
+              <label class="auth-field-label" for="password">New Password <span class="text-danger">*</span></label>
+                <div class="auth-password-box">
+                <input class="auth-field-input" id="password" name="password" type="password"
                        autocomplete="new-password" required placeholder="Min 8 characters" autofocus>
-                <button class="password-toggle" type="button" aria-label="Toggle Password Visibility">
+                <button class="auth-password-toggle" type="button" aria-label="Toggle Password Visibility">
                     <i class="fas fa-eye" aria-hidden="true"></i>
                 </button>
                 </div>
                 
-                <div class="field-hint">   
+                <div class="auth-field-hint">   
                      Must contain a capital letter, small letter, number, and special character.
                 </div>
             </div>
 
-            <div  class="field-group">
-                <label class="field-label" for="password_confirmation">Confirm Password <span class="text-danger">*</span></label>
-                <div class="password-box">
-                    <input class="field-input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="Confirm new password">
-                    <button class="password-toggle" type="button"  aria-label="Toggle Password Visibility">   
+            <div  class="auth-field-group">
+                <label class="auth-field-label" for="password_confirmation">Confirm Password <span class="text-danger">*</span></label>
+                <div class="auth-password-box">
+                    <input class="auth-field-input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required placeholder="Confirm new password">
+                    <button class="auth-password-toggle" type="button"  aria-label="Toggle Password Visibility">   
                     
                         <i class="fas fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
 
-            <div class="auth-status-msg mt-2 mb-3" role="alert" aria-live="polite" style="display: none;"></div>
+            <div class="auth-status-message mt-2 mb-3" role="alert" aria-live="polite" hidden></div>
 
-            <button class="submit-btn" type="submit">
+            <button class="auth-submit-button" type="submit">
            Reset Password
                 <i class="fas fa-lock ms-2" aria-hidden="true"></i>
             </button>

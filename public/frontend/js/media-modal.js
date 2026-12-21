@@ -117,16 +117,16 @@ function initMediaModal() {
             var postNode = entry.postNode;
 
             // Update Prev / Next Arrow visibility
-            if (prevBtn) prevBtn.style.display = queueIndex > 0 ? 'block' : 'none';
-            if (nextBtn) nextBtn.style.display = queueIndex < flatMediaQueue.length - 1 ? 'block' : 'none';
+            if (prevBtn) prevBtn.hidden = queueIndex <= 0;
+            if (nextBtn) nextBtn.hidden = queueIndex >= flatMediaQueue.length - 1;
 
             // Update Multi-Image Counter Badge (Only show when post has > 1 images)
             if (counterBadge) {
                 if (entry.totalInPost > 1) {
                     counterBadge.textContent = (entry.indexInPost + 1) + ' / ' + entry.totalInPost;
-                    counterBadge.style.display = 'inline-block';
+                    counterBadge.hidden = false;
                 } else {
-                    counterBadge.style.display = 'none';
+                    counterBadge.hidden = true;
                 }
             }
 
@@ -168,9 +168,9 @@ function initMediaModal() {
             if (entry.type === 'video') {
                 var feedVid = postNode.querySelector('.feed-post-media-item video');
                 if (feedVid) feedVid.pause();
-                mediaStage.innerHTML = '<video src="' + entry.url + '" controls controlsList="nodownload" autoplay class="img-fluid shadow" style="max-height: 100%; background: #000;"></video>';
+                mediaStage.innerHTML = '<video src="' + entry.url + '" controls controlsList="nodownload" autoplay class="img-fluid shadow media-viewer-video"></video>';
             } else {
-                mediaStage.innerHTML = '<img src="' + entry.url + '" class="img-fluid shadow" style="max-height: 100%; object-fit: contain;">';
+                mediaStage.innerHTML = '<img src="' + entry.url + '" class="img-fluid shadow media-viewer-image">';
             }
         }
 
@@ -242,7 +242,7 @@ function initMediaModal() {
             currentPostId = null;
             originalPostNode = null;
             activeQueueIndex = -1;
-            if (counterBadge) counterBadge.style.display = 'none';
+            if (counterBadge) counterBadge.hidden = true;
             if (isExpanded) setExpandedState(false);
             if (typeof window.applySeeMoreToPosts === 'function' && feedList) {
                 window.applySeeMoreToPosts(feedList);

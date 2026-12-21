@@ -99,8 +99,7 @@ function initCreatePost() {
 
             pickMediaBtn.disabled = isFull || activeKind === 'doc';
             pickDocBtn.disabled   = isFull || activeKind === 'image' || activeKind === 'video';
-            pickMediaBtn.style.opacity = pickMediaBtn.disabled ? '0.4' : '1';
-            pickDocBtn.style.opacity   = pickDocBtn.disabled ? '0.4' : '1';
+            // Dimmed look comes from .icon-button:disabled in style.css.
         }
 
         // ----- files -----
@@ -403,7 +402,7 @@ function initCreatePost() {
             thumbs.textContent = '';
             setFeeling('', '');
             locationRow.hidden = true;
-            content.style.height = '';
+            content.style.height = ''; // runtime size: clears the auto-height set by autoResizeTextarea
             discarding = false;
             showError([]);
             if (postCharCtrl) { postCharCtrl.update(); }
@@ -511,12 +510,8 @@ function initCreatePost() {
             if (!createEmojiPicker) {
                 createEmojiPicker = document.createElement('div');
                 createEmojiPicker.id = 'global-create-emoji-picker';
-                createEmojiPicker.className = 'shadow-lg bg-white';
-                createEmojiPicker.style.position = 'fixed'; 
-                createEmojiPicker.style.zIndex = '999999';
-                createEmojiPicker.style.display = 'none';
-                createEmojiPicker.style.borderRadius = '10px';
-                createEmojiPicker.style.overflow = 'hidden'; // Important for internal scroll
+                createEmojiPicker.className = 'create-post-emoji-picker shadow-lg bg-white';
+                createEmojiPicker.hidden = true;
                 document.body.appendChild(createEmojiPicker);
             }
 
@@ -524,7 +519,10 @@ function initCreatePost() {
             
             // Function to smartly position the picker based on available screen space
             function updatePickerPosition() {
-                if (!createEmojiBtn || createEmojiPicker.style.display === 'none') return;
+                if (!createEmojiBtn || createEmojiPicker.hidden) return;
+
+                // Stays in JS: top / bottom / right / max-height depend on the
+                // button's position and the free viewport space at open time.
                 
                 var rect = createEmojiBtn.getBoundingClientRect();
                 var spaceBelow = window.innerHeight - rect.bottom;
@@ -586,10 +584,6 @@ function initCreatePost() {
                             }
                         };
                         var picker = new EmojiMart.Picker(pickerOptions);
-                        
-                        // Force picker to 100% height of our smart container
-                        picker.style.height = "100%"; 
-                        
                         createEmojiPicker.appendChild(picker);
                         isCreatePickerLoaded = true;
                     } else {
@@ -599,19 +593,19 @@ function initCreatePost() {
                 }
 
                 // Toggle visibility and calculate position
-                if (createEmojiPicker.style.display === 'none') {
-                    createEmojiPicker.style.display = 'block';
+                if (createEmojiPicker.hidden) {
+                    createEmojiPicker.hidden = false;
                     updatePickerPosition();
                 } else {
-                    createEmojiPicker.style.display = 'none';
+                    createEmojiPicker.hidden = true;
                 }
             });
 
             // Close logic
             document.addEventListener('click', function(e) {
-                if (createEmojiPicker && createEmojiPicker.style.display === 'block') {
+                if (createEmojiPicker && !createEmojiPicker.hidden) {
                     if (!createEmojiPicker.contains(e.target) && !createEmojiBtn.contains(e.target)) {
-                        createEmojiPicker.style.display = 'none';
+                        createEmojiPicker.hidden = true;
                     }
                 }
             });

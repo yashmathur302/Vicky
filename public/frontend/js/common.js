@@ -26,6 +26,7 @@
             var boxScrollTop = el.scrollTop;
             var modalBody = el.closest('.modal-body');
             var modalScrollTop = modalBody ? modalBody.scrollTop : 0;
+            // Stays in JS: the height follows the text's scrollHeight at runtime.
             el.style.height = 'auto';
             el.style.height = Math.min(el.scrollHeight, limit) + 'px';
             el.style.overflowY = el.scrollHeight > limit ? 'auto' : 'hidden';

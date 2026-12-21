@@ -47,27 +47,27 @@
              <input type="hidden" name="alert_type" value="{{ $alertType }}">
             <input type="hidden" name="integrity_token" value="{{ $integrityToken }}">
 
-            <div class="field-group">
+            <div class="auth-field-group">
                 
-                <label class="field-label" for="account_email">Account Email</label>
-                <input class="field-input" id="account_email" type="text" value="{{ $user->email }}" disabled>
+                <label class="auth-field-label" for="account_email">Account Email</label>
+                <input class="auth-field-input" id="account_email" type="text" value="{{ $user->email }}" disabled>
             </div>
 
-            <div class="field-group">
-                <label class="field-label" for="description">Incident Description <span class="text-danger">*</span></label>
-                <textarea class="field-input" id="description" name="description" rows="4" required
+            <div class="auth-field-group">
+                <label class="auth-field-label" for="description">Incident Description <span class="text-danger">*</span></label>
+                <textarea class="auth-field-input" id="description" name="description" rows="4" required
                 placeholder="Tell us what you noticed (e.g. I did not request this password reset email, unknown IP attempt)...">{{ old('description') }}</textarea>
             </div>
 
-            <div class="auth-status-msg mt-2 mb-3" role="alert" aria-live="polite"   style="display: none;"></div>
+            <div class="auth-status-message mt-2 mb-3" role="alert" aria-live="polite"   hidden></div>
 
-            <button class="submit-btn submit-btn-danger"  type="submit">
+            <button class="auth-submit-button auth-submit-button-danger"  type="submit">
               Submit Report
                   <i class="fas fa-shield-alt ms-2" aria-hidden="true"></i>
             </button>
         </form>
 
-        <p class="auth-footer mt-4"><a class="form-link" href="{{ route('login') }}">Back to Sign In</a></p>
+        <p class="auth-footer mt-4"><a class="auth-link" href="{{ route('login') }}">Back to Sign In</a></p>
         
     </section>
 </main>

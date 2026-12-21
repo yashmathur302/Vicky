@@ -67,11 +67,11 @@
         </div>
 
         <div class="dropdown">
-            <button type="button" class="navbar-action-button navbar-action-button-plain" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Post options">
+            <button type="button" class="icon-button icon-button-plain" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Post options">
                 <i class="fas fa-ellipsis"></i>
             </button>
 
-            <div class="dropdown-menu dropdown-menu-end dropdown-menu-panel dropdown-menu-post">
+            <div class="dropdown-menu dropdown-menu-end app-dropdown feed-post-options-menu">
                 <button type="button" class="dropdown-item" data-action="save">
                     <i class="far fa-bookmark"></i> Save post
                 </button>
@@ -95,7 +95,7 @@
     <div class="feed-post-body mt-2">
         <div class="feed-post-text mb-2"
              data-raw-text="{{ $post['raw_caption'] }}"
-             @if ($post['raw_caption'] === '') style="display: none;" @endif>
+             @if ($post['raw_caption'] === '') hidden @endif>
             {!! $post['linked_caption'] !!}
         </div>
         <button type="button" class="feed-post-more" data-action="more" hidden>See more</button>
@@ -132,10 +132,10 @@
 
     <div class="feed-post-stats">
         <button type="button" class="feed-post-reactions-summary is-clickable" data-action="show-likes" data-count="{{ $post['likes'] }}" aria-label="View reactions">
-            <span class="feed-post-reaction-stack">
+            <span class="reaction-stack">
                 @foreach ($post['top_reactions'] as $badge)
-                    <span class="feed-post-reaction-badge" title="{{ $badge['label'] }}">
-                        <span class="feed-reaction-icon feed-reaction-icon-{{ $badge['type'] }}"></span>
+                    <span class="reaction-badge" title="{{ $badge['label'] }}">
+                        <span class="reaction-icon reaction-icon-{{ $badge['type'] }}"></span>
                     </span>
                 @endforeach
             </span>
@@ -158,7 +158,7 @@
                 aria-pressed="{{ $post['active_reaction'] ? 'true' : 'false' }}">
             <span class="js-like-icon">
                 @if ($post['active_reaction'])
-                    <span class="feed-reaction-icon feed-reaction-icon-{{ $post['active_reaction']['type'] }} feed-reaction-icon-btn"></span>
+                    <span class="reaction-icon reaction-icon-{{ $post['active_reaction']['type'] }} reaction-icon-button"></span>
                 @else
                     <i class="far fa-thumbs-up"></i>
                 @endif

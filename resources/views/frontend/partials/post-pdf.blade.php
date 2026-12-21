@@ -28,7 +28,7 @@
         </button>
 
         <div  class="feed-post-document-preview-canvas-wrap" data-bs-toggle="modal" data-bs-target="#pdfModal-{{ $postId }}">
-                <canvas class="feed-post-document-preview-canvas shadow-sm"></canvas>
+                <canvas class="feed-post-document-preview-canvas shadow-sm" hidden></canvas>
         </div>
         
         
