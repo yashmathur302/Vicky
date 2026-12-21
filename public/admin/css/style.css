@@ -50,18 +50,18 @@ a {
 .logo-header .navbar-brand { max-height: 28px; width: auto; }
 .logo-header .nav-toggle { display: flex; margin-left: auto; gap: 2px; }
 
-/* Menu Toggle Icons (GG Icons) */
-.gg-menu-left, .gg-menu-right, .gg-more-vertical-alt { position: relative; display: block; box-sizing: border-box; color: currentColor; }
-.gg-menu-left, .gg-menu-right { width: 20px; height: 2px; border-radius: 3px; background: currentColor; }
-.gg-menu-left::before, .gg-menu-left::after, .gg-menu-right::before, .gg-menu-right::after { position: absolute; display: block; height: 2px; border-radius: 3px; background: currentColor; content: ""; }
-.gg-menu-left::before, .gg-menu-left::after { left: 0; }
-.gg-menu-right::before, .gg-menu-right::after { right: 0; }
-.gg-menu-left::before, .gg-menu-right::before { top: -6px; width: 10px; }
-.gg-menu-left::after, .gg-menu-right::after { top: 6px; width: 14px; }
-.gg-more-vertical-alt { width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor; }
+/* Menu Toggle Icons (pure-CSS hamburger & more-dots) */
+.icon-menu-left, .icon-menu-right, .icon-more-vertical { position: relative; display: block; box-sizing: border-box; color: currentColor; }
+.icon-menu-left, .icon-menu-right { width: 20px; height: 2px; border-radius: 3px; background: currentColor; }
+.icon-menu-left::before, .icon-menu-left::after, .icon-menu-right::before, .icon-menu-right::after { position: absolute; display: block; height: 2px; border-radius: 3px; background: currentColor; content: ""; }
+.icon-menu-left::before, .icon-menu-left::after { left: 0; }
+.icon-menu-right::before, .icon-menu-right::after { right: 0; }
+.icon-menu-left::before, .icon-menu-right::before { top: -6px; width: 10px; }
+.icon-menu-left::after, .icon-menu-right::after { top: 6px; width: 14px; }
+.icon-more-vertical { width: 4px; height: 4px; border-radius: 50%; background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor; }
 
-.gg-menu-right::before, .gg-menu-right::after { transition: width 0.3s ease, top 0.3s ease; }
-.btn-toggle:hover .gg-menu-right::before, .btn-toggle:hover .gg-menu-right::after { width: 20px; }
+.icon-menu-right::before, .icon-menu-right::after { transition: width 0.3s ease, top 0.3s ease; }
+.btn-toggle:hover .icon-menu-right::before, .btn-toggle:hover .icon-menu-right::after { width: 20px; }
 
 .logo-header .btn-toggle, .logo-header .more {
   display: inline-flex;

@@ -16,7 +16,7 @@
 
         <button type="button" class="btn btn-toggle toggle-sidebar" id="mainSidebarToggle" aria-label="Toggle sidebar">
 
-          <i class="gg-menu-right"></i>
+          <i class="icon-menu-right"></i>
 
         </button>
 
@@ -24,7 +24,7 @@
 
       <button class="topbar-toggler more">
 
-        <i class="gg-more-vertical-alt"></i>
+        <i class="icon-more-vertical"></i>
 
       </button>
 

@@ -5,8 +5,6 @@
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'Admin') }}</title>
     <meta content="width=device-width, initial-scale=1.0, shrink-to-fit=no" name="viewport" />
     <link rel="icon" href="{{ asset('admin/img/logo.svg') }}" type="image/x-icon" />
-
-    <!-- ICONS (Replaced local fonts.min.css with CDNs) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" integrity="sha512-1ycn6IcaQQ40/MKBW2W4Rhis/DbILU74C1vSrLJxCq57o941Ym01SwNsOMqvEBFlcgUa6xLiPY/NS5R+E6ztJQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Dropify/0.2.2/css/dropify.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.10.0/css/bootstrap-datepicker.min.css" />
@@ -47,11 +45,10 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
     <!-- jQuery Scrollbar -->
-    <script src="{{ asset('admin/js/plugin/jquery-scrollbar/jquery.scrollbar.min.js') }}"></script>
-    <script src="{{ asset('admin/js/main.js') }}"></script>
+     <script src="{{ asset('admin/js/main.js') }}"></script>
 
     {{-- GLOBAL MODALS (Available on all pages) --}}
-    <!-- 1. Global Image Viewer Modal -->
+  
     <div class="modal fade" id="globalImageViewerModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
@@ -72,7 +69,7 @@
         $isRemembered = Auth::check() && request()->hasCookie($recallerName);
     @endphp
    <script>
-        // 1. SWEETALERT TOAST NOTIFICATIONS (Replaces Bootstrap Alerts)
+     
         const Toast = Swal.mixin({
             toast: true,
             position: 'top-end',
@@ -85,7 +82,7 @@
             }
         });
 
-        // Laravel Session Messages ko Toast me convert karna
+     
         @if(session('success'))
             Toast.fire({ icon: 'success', title: "{{ session('success') }}" });
         @endif
@@ -93,7 +90,7 @@
             Toast.fire({ icon: 'error', title: "{{ session('error') }}" });
         @endif
 
-        // Global AJAX Error Handler (For Toastr/SweetAlert in AJAX calls)
+     
         function showToastMessage(type, message) {
             Toast.fire({ icon: type, title: message });
         }
@@ -108,55 +105,54 @@
                     }
                 }).on('dropify.afterClear', function(event, element) {
                     let inputName = $(element.element).attr('name');
-                    $('#remove_' + inputName).val(1); // Updates #remove_cover_image
+                    $('#remove_' + inputName).val(1); 
                 });
             }
 
-            // GLOBAL MODAL RESET (Enhanced with all Edge Cases)
+        
             $(document).on('hidden.bs.modal', '.modal', function () {
                 let modal = $(this);
                 let form = modal.find('form');
                 
                 if(form.length) { 
-                    form[0].reset(); // Standard text fields, checkboxes, radios clear karega
+                    form[0].reset(); 
                 }
 
-                // 1. Submit Button ko un-freeze aur text reset karega
+               
                 modal.find('button[type="submit"]').prop('disabled', false).each(function() {
                     let originalText = $(this).data('original-text') || 'Save';
                     $(this).html(originalText); 
                 });
 
-                // 2. Dropify Images ko clear karega
+              
                 let dropifyElements = modal.find('.dropify');
                 if (dropifyElements.length > 0) {
                     modal.find('.dropify-clear').click(); 
                 }
 
-                // 3. Custom Error Messages & Progress bar hide karega
                 modal.find('.text-danger').addClass('d-none').text('');
                 modal.find('.upload-progress-container').addClass('d-none');
                 modal.find('.upload-progress-bar').css('width', '0%').removeClass('bg-info').addClass('bg-success');
 
-                // 4. PASSWORD VISIBILITY RESET (Eye Icon & Input Type)
+               
                 modal.find('.toggle-password, .password-toggle').each(function() {
                     let input = $(this).closest('.input-group').find('input');
                     let icon = $(this).find('i');
                     
                     if(input.length) {
-                        input.attr('type', 'password'); // Wapas bullet dots (password) banayega
-                        icon.removeClass('fa-eye-slash').addClass('fa-eye'); // Icon ko wapas close eye karega
+                        input.attr('type', 'password'); 
+                        icon.removeClass('fa-eye-slash').addClass('fa-eye'); 
                     }
                 });
 
-                // 5. Select2 / Third-Party Dropdown Reset (Agar future me use karein)
+               
                 modal.find('select').each(function() {
                     if ($(this).hasClass('select2-hidden-accessible')) {
                         $(this).val(null).trigger('change'); 
                     }
                 });
 
-                // 6. Tagify Inputs Reset (Agar modal ke andar Tagify use hua ho)
+               
                 modal.find('input, textarea').each(function() {
                     if (this.__tagify) {
                         this.__tagify.removeAllTags();
@@ -164,7 +160,7 @@
                 });
             });
 
-            // GLOBAL EYE ICON TOGGLE
+           
             $(document).on('click', '.toggle-password', function() {
                 let input = $(this).closest('.input-group').find('input');
                 let icon = $(this).find('i');
@@ -177,7 +173,7 @@
                 }
             });
 
-            // GLOBAL IMAGE VIEWER
+           
             $(document).on('click', '.view-image-btn', function(e) {
                 e.preventDefault();
                 let imageUrl = $(this).data('image'); 
@@ -186,7 +182,6 @@
                 myModal.show();
             });
 
-            // GLOBAL SMART DATEPICKER
             $('.global-datepicker').each(function() {
                 let element = $(this);
                 let options = {
@@ -194,10 +189,9 @@
                     autoclose: true,
                     todayHighlight: true,
                     clearBtn: true,
-                    forceParse: false // NAYA: Calendar ko galat date guess karne aur force change karne se rokega
+                    forceParse: false 
                 };
 
-                // Data attributes se exact start aur end date set karna
                 if (element.attr('data-start-date')) { options.startDate = element.attr('data-start-date'); }
                 if (element.attr('data-end-date')) { options.endDate = element.attr('data-end-date'); }
 
@@ -207,10 +201,7 @@
                     element.datepicker('show');
                 });
 
-                // ==========================================
-                // ENHANCED SMART AUTO-FORMATTER
-                // ==========================================
-                function formatSmartDate(val) {
+                  function formatSmartDate(val) {
                     let pureNumbers = val.replace(/\D/g, ''); 
                     if (!pureNumbers) return null;
 
@@ -250,35 +241,30 @@
                     return null;
                 }
 
-                // Handling Blur (Click outside), Enter Key, and Real-time Typing
                 element.on('blur keydown keyup', function(e) {
                     let val = $(this).val();
                     
-                    // Ignore agar value khali hai ya pehle se correct format (slashes) me hai
                     if (!val || val.includes('/')) return; 
 
-                    // 1. Enter key dabane par
+                  
                     if (e.type === 'keydown' && e.which === 13) {
                         e.preventDefault(); 
                         let formatted = formatSmartDate(val);
                         if (formatted) {
                             $(this).val(formatted);
-                            $(this).datepicker('update', formatted); // Calendar sync karega
-                            $(this).datepicker('hide'); // Popup close kar dega
+                            $(this).datepicker('update', formatted); 
+                            $(this).datepicker('hide'); 
                         }
                     }
-                    // 2. Bahar kanhi click karne par (Blur)
-                    else if (e.type === 'blur') {
+                     else if (e.type === 'blur') {
                         let formatted = formatSmartDate(val);
                         if (formatted) {
                             $(this).val(formatted);
                             $(this).datepicker('update', formatted);
                         }
                     }
-                    // 3. Type karte waqt live sync (Jaise hi exact 8 digit dalenge)
                     else if (e.type === 'keyup') {
                         let pureNumbers = val.replace(/\D/g, '');
-                        // Sirf 8 digits poore hone par real-time jump karega
                         if (pureNumbers.length === 8) {
                             let formatted = formatSmartDate(val);
                             if (formatted) {
@@ -290,7 +276,6 @@
                 });
             });
 
-            // GLOBAL SMART TIMEPICKER
             $('.custom-timepicker').each(function() {
                 let element = $(this);
                 
@@ -299,18 +284,17 @@
                     noCalendar: true,
                     dateFormat: "H:i",
                     time_24hr: true,
-                    allowInput: true, // User ko manually type karne dega
-                    disableMobile: "true", // Mobile par native loop UI aane se rokega
+                    allowInput: true, 
+                    disableMobile: "true", 
                     minuteIncrement: 1
                 });
 
-                // Agar custom clock icon par click ho, toh popup open karein
                 element.closest('.input-group').find('.clock-icon').on('click', function() {
                     fp.open();
                 });
             });
 
-            // GLOBAL AJAX ERROR HANDLER
+       
 
             $.ajaxSetup({
 
@@ -318,16 +302,14 @@
 
                     401: function(xhr) {
 
-                        // Agar server 401 Unauthorized bhejta hai (session expired / logged out)
-
+                        
                         let response = JSON.parse(xhr.responseText);
 
                         Toast.fire({ icon: 'error', title: response.message || 'Session expired. Redirecting...' });
 
                         
 
-                        // 2 second baad login page par redirect kar dega
-
+                        
                         setTimeout(function() {
 
                             window.location.reload(); 
@@ -343,13 +325,13 @@
         });
 
         $(document).ready(function() {
-            // Global AJAX Pagination Logic
-            // Ye document par delegated event hai, isliye naye load hue pagination buttons par bhi kaam karega
+          
+           
             $(document).on('click', '.ajax-pagination-container .pagination a', function(e) {
-                e.preventDefault(); // Page reload hone se rokega
-                let url = $(this).attr('href'); // Next page ka URL
+                e.preventDefault();
+                let url = $(this).attr('href'); 
                 let container = $(this).closest('.ajax-pagination-container');
-                let containerId = container.attr('id'); // e.g., 'login-history-table-container'
+                let containerId = container.attr('id'); 
                 container.css('opacity', '0.5');
                 $.ajax({
                     url: url,
@@ -367,7 +349,7 @@
             });
         });
 
-        // GLOBAL SECURE DELETE CONFIRMATION FUNCTION
+       
         function confirmGlobalDelete(url, customText = "This action cannot be undone!") {
             Swal.fire({
                 title: 'Are you sure?',
@@ -379,11 +361,11 @@
                 confirmButtonText: 'Yes, delete it!'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    // Dynamically create a form for DELETE request
+               
                     let form = document.createElement('form');
                     form.action = url;
                     form.method = 'POST';
-                    // Inject CSRF Token directly using Blade (No meta tag required)
+                   
                     let csrfInput = document.createElement('input');
                     csrfInput.type = 'hidden';
                     csrfInput.name = '_token';
@@ -400,13 +382,13 @@
             });
         }
 
-        // -------  New auto logout logic --------
+      
         let isRemembered = {{ $isRemembered ? 'true' : 'false' }};
-        let maxIdleTimeMs = 300 * 1000; // 60 seconds (5 minute) in milliseconds
+        let maxIdleTimeMs = 300 * 1000; 
         let lastActiveTime = Date.now();
         let isProcessing = false;
         let userIsActive = false;
-        let isLogoutTriggered = false; // Multiple logout requests ko rokne ke liye
+        let isLogoutTriggered = false; 
 
         $(document).on('submit', 'form', function() {
             isProcessing = true;
@@ -414,7 +396,6 @@
         });
 
         $(document).ajaxSend(function(event, jqXHR, ajaxOptions) {
-            // FIX 1: .includes() use kiya taaki cache ke timestamp parameters ignore ho jayein
             if (!ajaxOptions.url.includes('keep-active') && !ajaxOptions.url.includes('logout')) {
                 isProcessing = true;
             }
@@ -424,7 +405,6 @@
             if (!ajaxOptions.url.includes('logout')) {
                 isProcessing = false;
                 
-                // FIX 2: Background ping complete hone par active time reset nahi hoga
                 if (!ajaxOptions.url.includes('keep-active')) {
                     lastActiveTime = Date.now();
                 }
@@ -436,15 +416,15 @@
             userIsActive = true;
         });
 
-        // 2. The Auto-Logout Logic (Bulletproof Timestamp Approach)
+       
         if (!isRemembered) {
             setInterval(function() {
                 if (!isProcessing && !isLogoutTriggered) {
                     
-                    let timeInactive = Date.now() - lastActiveTime; // Accurate miliseconds calculation
+                    let timeInactive = Date.now() - lastActiveTime; 
 
                     if (timeInactive >= maxIdleTimeMs) {
-                        isLogoutTriggered = true; // Block multiple fires
+                        isLogoutTriggered = true;
                         isProcessing = true;
                         
                         if (typeof Toast !== 'undefined') {
@@ -470,10 +450,10 @@
                     }
                 }
             }, 1000); 
-            // Browser interval ko throttle bhi kar de, toh loop agi baar chalne par exact Date.now() gap pakad lega
+           
         }
 
-        // 3. Heartbeat Ping
+   
         setInterval(function() {
             if (userIsActive && !isProcessing && !isLogoutTriggered) {
                 $.ajax({
@@ -487,84 +467,12 @@
             }
         }, 20000);
 
-        // Auto Logout logic
-        // let isRemembered = {{ $isRemembered ? 'true' : 'false' }};
-        // let idleTime = 0;
-        // let isProcessing = false; 
-        // let userIsActive = false; 
         
-        // // idle time set 
-        // const maxIdleSeconds = 180;
+        
+       
+       
 
-        // $(document).on('submit', 'form', function() {
-        //     isProcessing = true;
-        // });
-
-        // $(document).ajaxSend(function(event, jqXHR, ajaxOptions) {
-        //     if (ajaxOptions.url !== '{{ route("admin.keep.active") }}' && ajaxOptions.url !== '{{ route("admin.logout") }}') {
-        //         isProcessing = true;
-        //     }
-        // });
-
-        // $(document).ajaxComplete(function(event, jqXHR, ajaxOptions) {
-        //     if (ajaxOptions.url !== '{{ route("admin.logout") }}') {
-        //         isProcessing = false; 
-        //         idleTime = 0; 
-        //     }
-        // });
-
-        // $(document).on('mousemove keydown scroll click', function() {
-        //     idleTime = 0;
-        //     userIsActive = true; 
-        // });
-
-        // // 2. The Auto-Logout Logic
-        // if (!isRemembered) {
-        //     setInterval(function() {
-        //         if (!isProcessing) {
-        //             idleTime++;
-                    
-        //             if (idleTime >= maxIdleSeconds) {
-        //                 isProcessing = true;
-                        
-        //                 if (typeof Toast !== 'undefined') {
-        //                     Toast.fire({ icon: 'error', title: 'You have been securely logged out due to inactivity.' });
-        //                 } else if (typeof Swal !== 'undefined') {
-        //                     Swal.fire({ toast: true, position: 'top-end', icon: 'error', title: 'You have been securely logged out.', showConfirmButton: false, timer: 2000 });
-        //                 }
-                        
-        //                 setTimeout(function() {
-        //                     let form = document.createElement('form');
-        //                     form.method = 'POST';
-        //                     form.action = '{{ route("admin.logout") }}';
-                            
-        //                     let token = document.createElement('input');
-        //                     token.type = 'hidden';
-        //                     token.name = '_token';
-        //                     token.value = '{{ csrf_token() }}';
-                            
-        //                     form.appendChild(token);
-        //                     document.body.appendChild(form);
-        //                     form.submit();
-        //                 }, 2000);
-        //             }
-        //         }
-        //     }, 1000);
-        // }
-
-        // // 3. Heartbeat Ping
-        // // Ye hamesha chalega taaki background form processing me CSRF tokens expire na hon
-        // setInterval(function() {
-        //     if (userIsActive && !isProcessing) {
-        //         $.ajax({
-        //             url: '{{ route("admin.keep.active") }}',
-        //             type: 'GET',
-        //             cache: false,
-        //             error: function() {} 
-        //         });
-        //         userIsActive = false;
-        //     }
-        // }, 20000);
+       
     </script>
 
     @stack('script')
