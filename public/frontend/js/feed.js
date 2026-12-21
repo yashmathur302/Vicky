@@ -348,7 +348,7 @@ function initFeed() {
                 reactToggle.classList.add('is-reacted');
                 reactToggle.setAttribute('aria-label', 'Change your reaction');
                 if (topTypes.indexOf(comment.user_reaction) === -1) {
-                    reactToggle.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + comment.user_reaction + ' feed-reaction-icon-comment"></span>';
+                    reactToggle.innerHTML = '<span class="reaction-icon reaction-icon-' + comment.user_reaction + ' reaction-icon-comment"></span>';
                 } else {
                     var activeHeartIcon = document.createElement('i');
                     activeHeartIcon.className = 'far fa-heart';
@@ -379,7 +379,7 @@ function initFeed() {
                     var badge = document.createElement('span');
                     badge.className = 'feed-post-comment-reaction-badge';
                     badge.title = reactionIcons[type];
-                    badge.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + '"></span>';
+                    badge.innerHTML = '<span class="reaction-icon reaction-icon-' + type + '"></span>';
                     reactionStack.appendChild(badge);
                 });
                 var reactionNumber = document.createElement('span');
@@ -398,7 +398,7 @@ function initFeed() {
                 button.dataset.commentId = comment.id;
                 button.setAttribute('aria-label', type);
                 button.title = reactionIcons[type];
-                button.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + ' feed-reaction-icon-comment-picker"></span>';
+                button.innerHTML = '<span class="reaction-icon reaction-icon-' + type + ' reaction-icon-comment-picker"></span>';
             });
             reactionWrap.appendChild(picker);
             actions.appendChild(reactionWrap);
@@ -481,7 +481,7 @@ function initFeed() {
 
             var replies = document.createElement('div');
             replies.className = 'feed-post-comment-replies';
-            replies.style.marginLeft = depth === 0 ? '20px' : '0';
+            if (depth === 0) { replies.classList.add('feed-post-comment-replies-nested'); }
             replies.hidden = true;
             replies._replyData = commentReplies;
             replies._replyDepth = depth + 1;
@@ -687,8 +687,6 @@ function initFeed() {
                             composer.dispatchEvent(new Event('input', { bubbles: true }));
                         }
                     });
-                    picker.style.width = '100%';
-                    picker.style.height = '100%';
                     emojiPicker.appendChild(picker);
                     emojiPicker.dataset.loaded = '1';
                 }

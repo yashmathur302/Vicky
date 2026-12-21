@@ -3,7 +3,7 @@
     <div class="header-inner">
 
         <div class="header-start">
-            <button type="button" class="navbar-action-button navbar-action-button-plain d-xl-none" data-bs-toggle="offcanvas" data-bs-target="#leftSidebar" aria-controls="leftSidebar" aria-label="Open menu">
+            <button type="button" class="icon-button icon-button-plain d-xl-none" data-bs-toggle="offcanvas" data-bs-target="#leftSidebar" aria-controls="leftSidebar" aria-label="Open menu">
                 <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
             <a href="{{ route('home') }}" class="site-brand">{{ config('app.name', 'TeachYou') }}</a>
@@ -20,14 +20,14 @@
 
             <div class="dropdown">
                 
-                <button type="button" class="navbar-action-button" data-bs-toggle="dropdown" aria-expanded="false"
+                <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false"
                 aria-label="Create">
                     <i class="fas fa-plus" aria-hidden="true"></i>                      
                 </button>
                 
-                <div  class="dropdown-menu dropdown-menu-end dropdown-menu-panel navbar-create-menu">
+                <div  class="dropdown-menu dropdown-menu-end app-dropdown navbar-create-menu">
                     
-                    <div class="dropdown-menu-header">Create</div>
+                    <div class="app-dropdown-header">Create</div>
                 <button type="button" class="dropdown-item navbar-create-option"  data-create="group">
                     
                     <span class="navbar-create-icon navbar-create-icon-blue"><i class="fas fa-users" aria-hidden="true"></i></span>
@@ -54,7 +54,7 @@
 
             <div class="dropdown">
                 
-                <button type="button" class="navbar-action-button"
+                <button type="button" class="icon-button"
                 data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
                     
                 <i class="fas fa-bell" aria-hidden="true"></i>
@@ -62,10 +62,10 @@
                     <span class="navbar-notification-badge">{{ $unreadNotifications }}</span>
                 @endif
                 </button>
-                <div class="dropdown-menu dropdown-menu-end dropdown-menu-panel navbar-notification-menu">
+                <div class="dropdown-menu dropdown-menu-end app-dropdown navbar-notification-menu">
                     
-                    <div class="dropdown-menu-header">Notifications</div>
-                    <div class="dropdown-menu-content">
+                    <div class="app-dropdown-header">Notifications</div>
+                    <div class="app-dropdown-content">
                         
                         @forelse ($navNotifications as $note)
                         <a href="#"  class="dropdown-item {{ $note['unread'] ? 'navbar-notification-item-unread' : '' }}">
@@ -88,20 +88,20 @@
                         @endforelse
                     </div>
                     
-                    <a href="#" class="dropdown-menu-footer">View all notifications</a>
+                    <a href="#" class="app-dropdown-footer">View all notifications</a>
                 </div>
             </div>
 
             <div class="dropdown">
-                <button type="button" class="navbar-action-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Messages">
+                <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Messages">
                        <i class="fas fa-comment-dots" aria-hidden="true"></i>
                 </button>
                 
-                <div class="dropdown-menu dropdown-menu-end dropdown-menu-panel navbar-notification-menu">
+                <div class="dropdown-menu dropdown-menu-end app-dropdown navbar-notification-menu">
                     
-                    <div class="dropdown-menu-header">Chats</div>
+                    <div class="app-dropdown-header">Chats</div>
                     
-                    <div class="dropdown-menu-content">
+                    <div class="app-dropdown-content">
                         
                         
                         @forelse ($navMessages as $msg)
@@ -127,7 +127,7 @@
                     
                     
                     
-                    <a href="#" class="dropdown-menu-footer">
+                    <a href="#" class="app-dropdown-footer">
                         See all messages</a>
                 </div>
             </div>
@@ -141,7 +141,7 @@
                     <img src="{{ $navUser['avatar'] }}" alt="" class="user-avatar avatar-sm">
                     
                 </button>
-                <div  class="dropdown-menu dropdown-menu-end dropdown-menu-panel navbar-profile-menu">
+                <div  class="dropdown-menu dropdown-menu-end app-dropdown navbar-profile-menu">
                     <a href="#" class="navbar-profile-header">
                     <img src="{{ $navUser['avatar'] }}"   alt="image" class="user-avatar avatar-md">
                     <span>

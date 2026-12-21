@@ -27,7 +27,7 @@ function initPostReactions() {
         if (!dock) {
             dock = document.createElement('div');
             dock.id = 'global-reaction-dock';
-            dock.className = 'feed-post-reaction-dock';
+            dock.className = 'reaction-dock';
             dock.setAttribute('role', 'toolbar');
             dock.setAttribute('aria-label', 'Reactions');
 
@@ -35,10 +35,10 @@ function initPostReactions() {
                 var r = REACTIONS[type];
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'feed-post-reaction-dock-button';
+                b.className = 'reaction-dock-button';
                 b.setAttribute('data-reaction-pick', type);
                 b.setAttribute('aria-label', r.label);
-                b.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + type + ' feed-reaction-icon-dock"></span><span class="feed-post-reaction-dock-label">' + r.label + '</span>';
+                b.innerHTML = '<span class="reaction-icon reaction-icon-' + type + ' reaction-icon-dock"></span><span class="reaction-dock-label">' + r.label + '</span>';
                 dock.appendChild(b);
             });
             document.body.appendChild(dock);
@@ -58,6 +58,7 @@ function initPostReactions() {
                 top = rect.bottom + 10;
             }
 
+            // Stays in JS: the dock is placed at the pressed button's position.
             dock.style.left = Math.round(left) + 'px';
             dock.style.top = Math.round(top) + 'px';
         }
@@ -74,7 +75,7 @@ function initPostReactions() {
             clearTimeout(hoverOpenTimer);
             clearTimeout(hoverCloseTimer);
             dock.classList.remove('is-visible');
-            dock.querySelectorAll('.feed-post-reaction-dock-button.is-active').forEach(function (el) {
+            dock.querySelectorAll('.reaction-dock-button.is-active').forEach(function (el) {
                 el.classList.remove('is-active');
             });
             activeBtn = null;
@@ -124,7 +125,7 @@ function initPostReactions() {
                     if (rMeta) {
                         likeBtn.classList.add('is-liked', rMeta.cls);
                         likeBtn.setAttribute('aria-pressed', 'true');
-                        if (iconSpan) iconSpan.innerHTML = '<span class="feed-reaction-icon feed-reaction-icon-' + userReaction + ' feed-reaction-icon-btn"></span>';
+                        if (iconSpan) iconSpan.innerHTML = '<span class="reaction-icon reaction-icon-' + userReaction + ' reaction-icon-button"></span>';
                         if (labelSpan) labelSpan.textContent = rMeta.label;
                     } else {
                         likeBtn.setAttribute('aria-pressed', 'false');
@@ -135,7 +136,7 @@ function initPostReactions() {
 
                 // Update Stats Summary & Top-3 Stack
                 var summaryBtn = container.querySelector('.feed-post-reactions-summary');
-                var stackEl = container.querySelector('.feed-post-reaction-stack');
+                var stackEl = container.querySelector('.reaction-stack');
                 var counterEl = container.querySelector('.js-like-count');
 
                 if (counterEl) {
@@ -151,7 +152,7 @@ function initPostReactions() {
                     var badgesToRender = (safeCount > 0 && topReactions && topReactions.length) ? topReactions : (safeCount > 0 ? ['like'] : []);
                     stackEl.innerHTML = badgesToRender.map(function (rType) {
                         var m = REACTIONS[rType];
-                        return m ? '<span class="feed-post-reaction-badge" title="' + m.label + '"><span class="feed-reaction-icon feed-reaction-icon-' + rType + '"></span></span>' : '';
+                        return m ? '<span class="reaction-badge" title="' + m.label + '"><span class="reaction-icon reaction-icon-' + rType + '"></span></span>' : '';
                     }).join('');
                 }
             });
@@ -314,7 +315,7 @@ function initPostReactions() {
             if (longPressActive && dock.classList.contains('is-visible')) {
                 var hoveredEl = document.elementFromPoint(touch.clientX, touch.clientY);
                 var pickBtn = hoveredEl ? hoveredEl.closest('[data-reaction-pick]') : null;
-                dock.querySelectorAll('.feed-post-reaction-dock-button').forEach(function (b) {
+                dock.querySelectorAll('.reaction-dock-button').forEach(function (b) {
                     b.classList.toggle('is-active', b === pickBtn);
                 });
             }
@@ -325,7 +326,7 @@ function initPostReactions() {
             touchHoldTimer = null;
 
             if (longPressActive) {
-                var activePick = dock.querySelector('.feed-post-reaction-dock-button.is-active');
+                var activePick = dock.querySelector('.reaction-dock-button.is-active');
                 if (activePick && activePost) {
                     e.preventDefault();
                     var pickedType = activePick.getAttribute('data-reaction-pick');
@@ -446,7 +447,7 @@ function initPostReactions() {
                 return '<div class="likes-user-row">' +
                     '<div class="likes-avatar-wrap">' +
                         '<img src="' + escapeHtml(u.avatar) + '" alt="" class="user-avatar avatar-md" loading="lazy">' +
-                        '<span class="likes-avatar-badge" title="' + rMeta.label + '"><span class="feed-reaction-icon feed-reaction-icon-' + u.reaction + '"></span></span>' +
+                        '<span class="reaction-badge likes-avatar-badge" title="' + rMeta.label + '"><span class="reaction-icon reaction-icon-' + u.reaction + '"></span></span>' +
                     '</div>' +
                     '<div class="likes-user-info">' +
                         '<span class="likes-user-name">' + escapeHtml(u.name) + '</span>' +
@@ -499,7 +500,7 @@ function initPostReactions() {
                 Object.keys(counts).forEach(function (rType) {
                     if (counts[rType] > 0 && REACTIONS[rType]) {
                         tabsHtml += '<button type="button" class="likes-tab" data-likes-tab="' + rType + '">' +
-                            '<span class="feed-reaction-icon feed-reaction-icon-' + rType + '"></span> <span>' + counts[rType] + '</span>' +
+                            '<span class="reaction-icon reaction-icon-' + rType + '"></span> <span>' + counts[rType] + '</span>' +
                         '</button>';
                     }
                 });

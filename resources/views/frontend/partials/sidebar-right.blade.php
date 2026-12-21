@@ -3,8 +3,8 @@
 <aside class="sidebar-right-section d-none d-lg-block" aria-label="Suggestions">
 
 {{-- suggestions--}}
-<section class="app-card people-suggestions-section">
-<div class="people-suggestions-header">
+<section class="app-card sidebar-right-widget">
+<div class="sidebar-right-widget-header">
 <h2>People you may know</h2>
 {{-- will link this to the real suggestions page --}}
 <a href="#">See all</a>
@@ -33,18 +33,18 @@
 
 
 {{-- online now dummy --}}
-<section class="app-card online-users-section">
-    <div class="online-users-header">
+<section class="app-card sidebar-right-widget">
+    <div class="sidebar-right-widget-header">
         <h2> Online now</h2></div>
 
     <div class="online-users-grid">
         @foreach ($onlineNow as $name)
         
-        <a href="#" class="sidebar-avatar-wrap" title="{{ $name }}">
+        <a href="#" class="avatar-wrap" title="{{ $name }}">
             
             <img src="{{ asset('frontend/images/default-avatar.svg') }}" alt="{{ $name }}" class="user-avatar avatar-md" 
                 loading="lazy">
-            <span class="sidebar-online-status" aria-label="Online"></span>
+            <span class="avatar-online-status" aria-label="Online"></span>
         </a>
         @endforeach
         

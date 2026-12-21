@@ -42,20 +42,20 @@
         <form id="forgotPasswordForm" action="{{ route('frontend.forgot.password') }}" method="POST">
             @csrf
 
-            <div class="field-group">
-                <label class="field-label" for="email">Email Address <span class="text-danger">*</span></label>
-                <input class="field-input" id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required
+            <div class="auth-field-group">
+                <label class="auth-field-label" for="email">Email Address <span class="text-danger">*</span></label>
+                <input class="auth-field-input" id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required
                  placeholder="you@email.com" autofocus>
             </div>
 
-            <div class="auth-status-msg mt-2 mb-3" role="alert" aria-live="polite" style="display: none;"></div>
+            <div class="auth-status-message mt-2 mb-3" role="alert" aria-live="polite" hidden></div>
 
-            <button class="submit-btn" type="submit"> Send Reset Link
+            <button class="auth-submit-button" type="submit"> Send Reset Link
                 <i class="fas fa-paper-plane ms-2" aria-hidden="true"></i>
             </button>
         </form>
 
-        <p class="auth-footer mt-4">Remembered your password? <a class="form-link" href="{{ route('login') }}">Back to Sign In</a></p>
+        <p class="auth-footer mt-4">Remembered your password? <a class="auth-link" href="{{ route('login') }}">Back to Sign In</a></p>
         
     </section>
 </main>

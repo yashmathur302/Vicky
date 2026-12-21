@@ -81,8 +81,8 @@ function initPDFPreviews() {
                 totalEl.textContent = pdf.numPages;
                 
                 // Pura PDF load ho gaya, ab pehla page dikhao aur loader hatao
-                loader.style.display = 'none';
-                canvas.style.display = 'block';
+                loader.hidden = true;
+                canvas.hidden = false;
                 
                 renderPage(pageNum);
             }).catch(function(err) {

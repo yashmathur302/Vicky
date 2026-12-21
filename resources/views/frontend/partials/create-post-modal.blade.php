@@ -69,20 +69,20 @@
 <span>Add to your post</span>
 
 <!--all Buttons -->
-<button type="button" class="navbar-action-button navbar-action-button-plain"
+<button type="button" class="icon-button icon-button-plain"
     id="pickMediaBtn" aria-label="Add photo or video"  title="Photo / Video">
                     <i  class="fas fa-images icon-green"></i>
 </button>
     
-<button type="button" class="navbar-action-button navbar-action-button-plain" id="pickDocBtn" aria-label="Add document" title="Document (PDF) ">
+<button type="button" class="icon-button icon-button-plain" id="pickDocBtn" aria-label="Add document" title="Document (PDF) ">
     <i class="fas fa-file-lines icon-blue"></i>
                 </button>
-<button type="button" class="navbar-action-button navbar-action-button-plain"  id="toggleFeelingBtn"
+<button type="button" class="icon-button icon-button-plain"  id="toggleFeelingBtn"
          aria-label="Add feeling" title="Feeling">
                     <i class="fas fa-face-laugh icon-orange"></i>
 </button>
                     
-<button type="button"  class="navbar-action-button navbar-action-button-plain" id="toggleLocationBtn" aria-label="Check in" title="Check in">
+<button type="button"  class="icon-button icon-button-plain" id="toggleLocationBtn" aria-label="Check in" title="Check in">
         <i class="fas fa-location-dot icon-rose"></i>
     </button>
     

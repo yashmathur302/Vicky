@@ -20,7 +20,7 @@ $(function () {
         return {
             $form: $form,
             $button: $button,
-            $status: $form.find('.auth-status-msg'),
+            $status: $form.find('.auth-status-message'),
             buttonHtml: $button.html()
         };
     }
@@ -38,6 +38,11 @@ $(function () {
        const $alert = $('<div>', { class: 'alert app-alert p-2 small fw-bold mb-0 ' + (type === 'success' ? 'alert-success app-alert-success' : 'alert-danger app-alert-danger') })
       .append($('<i>', { class: 'fas ' + icons[type], 'aria-hidden': 'true' }), ' ', document.createTextNode(message));
 
+        // Bootstrap's [hidden] rule is !important, so drop the attribute first
+        // and let jQuery's inline display:none drive the slide.
+        if (form.$status.prop('hidden')) {
+            form.$status.hide().prop('hidden', false);
+        }
         form.$status.empty().append($alert).slideDown();
         return $alert;
     }
@@ -227,8 +232,8 @@ $(function () {
             }, FLASH_ALERT_MS);
     });
 
-    $(document).on('click', '.password-toggle', function () {
-         const $input = $(this).closest('.password-box').find('input');
+    $(document).on('click', '.auth-password-toggle', function () {
+         const $input = $(this).closest('.auth-password-box').find('input');
         const show = $input.attr('type') === 'password';
          $input.attr('type', show ? 'text' : 'password');       
         $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
