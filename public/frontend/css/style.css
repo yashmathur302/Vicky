@@ -193,7 +193,6 @@ body,
   background: var(--theme-surface);
 }
 
-/* ---------- Primary button ---------- */
 
 .app-primary-button {
   padding: 10px 18px;
@@ -213,7 +212,6 @@ body,
   cursor: not-allowed;
 }
 
-/* ---------- Round icon button ---------- */
 
 .icon-button {
   position: relative;
@@ -524,7 +522,7 @@ body,
   opacity: .7;
 }
 
-/* Keeps browser autofill from painting the glass field yellow / dark text. */
+
 .auth-field-input:-webkit-autofill,
 .auth-field-input:-webkit-autofill:hover,
 .auth-field-input:-webkit-autofill:focus,
