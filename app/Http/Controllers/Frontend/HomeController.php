@@ -66,7 +66,6 @@ public function feed(Request $request)
             
         })
         ->where(function ($q) use ($userId) {
-            // add friends privacy filter once Friendship logic is ready
             $q->where('privacy', 'public')
                 ->orWhere('user_id', $userId);
         })

@@ -181,14 +181,18 @@ try {
     ->where('user_id', auth()->id())
     ->firstOrFail();
 
-    if ($request->has('content')) {
-        $newContent = trim((string) $request->input('content', ''));
+        if ($request->has('content')) {
+        $newContent = str_replace(["\r\n", "\r"], "\n", trim((string) $request->input('content', '')));
 
         if ($newContent === '' && !$post->media()->exists()){
            return response()->json([
             'message' => 'A text-only post cannot be empty. Please write something or delete the post.', ], 422);
         }
-        $post->caption = $newContent !== '' ? $newContent : null;
+
+        if ($newContent !== str_replace(["\r\n", "\r"], "\n", (string) $post->caption)) {
+            $post->caption = $newContent !== '' ? $newContent : null;
+            $post->edited_at = now();
+        }
     }
     
 
@@ -204,6 +208,7 @@ try {
         'html'    => PostFormatter::linkifyCaption($rawText),
         'privacy' => $post->privacy,
         'icon'    => config('posts.privacy.' . $post->privacy . '.icon', 'fa-earth-asia'),
+        'is_edited' => $post->edited_at !== null,
     ]);
 }
 catch (ModelNotFoundException $e) {

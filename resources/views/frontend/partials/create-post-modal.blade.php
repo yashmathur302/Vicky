@@ -27,7 +27,7 @@
 
 <div class="position-relative">
            
-<textarea id="postContentInput" name="content" class="create-post-content" placeholder="What do you have in mind, {{ $user->first_name ?: 'there' }}?"></textarea>
+<textarea id="postContentInput" name="content" class="create-post-content" placeholder="What do you have in mind, {{ $user->name ?: 'there' }}?"></textarea>
 
 <button type="button" class="btn btn-sm create-post-emoji-button" aria-label="Open emoji picker" title="Insert Emoji">
 <i class="far fa-smile text-secondary fs-5"></i>
