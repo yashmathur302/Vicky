@@ -66,7 +66,6 @@ public function feed(Request $request)
             
         })
         ->where(function ($q) use ($userId) {
-            // add friends privacy filter once Friendship logic is ready
             $q->where('privacy', 'public')
                 ->orWhere('user_id', $userId);
         })
@@ -114,66 +113,4 @@ public function feed(Request $request)
         'next_cursor' => $nextCursor,
     ]);
 }
-
-// private function buildPostData($post,  $myReaction, $reactionRows)
-// {
-//      $mediaList = [];
-//      $docFile = null;
-
-//     foreach ($post->media as $item) {
-//         $fileUrl = asset('storage/posts/media/' . $item->media_url);
-
-//         if ($item->media_type === 'document') {
-//             $docFile = [
-//                 'name'=> basename($item->media_url),
-//                 'ext' => pathinfo($item->media_url, PATHINFO_EXTENSION),          
-//               'size' => 'Document',
-//                 'url'=> $fileUrl,
-//             ];
-//         } else {
-//           $mediaList[] = [
-//                 'type' => $item->media_type,
-//                 'url' => $fileUrl,
-//             ];
-//         }
-//     }
-
-//     $counts = [];
-//     $totalLikes = 0;
-
-//     if ($reactionRows) {
-//         foreach ($reactionRows as $row) { $cnt = (int) $row->total;
-//             $counts[$row->likes_type] = $cnt;
-//             $totalLikes += $cnt;
-//         }
-//     }
-
-//     $topReactions  = array_slice(array_keys($counts), 0, 3);
-//     $authorName = $post->user ? $post->user->name : 'Unknown User';
-//     $avatar =  ($post->user && $post->user->avatar_url) ?  $post->user->avatar_url : asset('frontend/images/default-avatar.svg');
-//     $isEdited = $post->created_at && $post->updated_at && $post->updated_at->gt($post->created_at);
-
-//     return [ 'id' => $post->id,
-//         'author_id' => $post->user_id,
-//          'author' => $authorName,
-//         'avatar'=> $avatar,
-//         'time' => $post->created_at ? $post->created_at->diffForHumans() : '',
-//         'is_edited' => $isEdited, 
-//         'audience' => $post->privacy ?? 'public',
-//         'text' => $post->caption,
-//         'feeling'=> $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
-//         'location' => $post->location_name,
-//         'media' =>  $mediaList,
-//         'document' => $docFile,
-//          'likes' =>  $totalLikes,
-//         'liked'=> !empty($myReaction),
-//         'user_reaction' => $myReaction,
-//         'top_reactions'=> $topReactions,
-//         'reaction_counts'=> $counts,
-//         'comments_count' => $post->comments_count ?? 0,
-//          'shares' => $post->share_count ?? 0,
-//         'comments' => [],
-        
-//     ];
-// }
 }

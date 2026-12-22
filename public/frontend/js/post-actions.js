@@ -329,10 +329,13 @@ function initInlineEdit() {
                         textDiv.innerHTML = res.body.html;
                         textDiv.hidden = res.body.raw === '';
 
+                        // var editedTag = post.querySelector('.feed-post-edited-tag');
+                        // if (editedTag) {
+                        //     editedTag.classList.remove('d-none');
+                        // }
+
                         var editedTag = post.querySelector('.feed-post-edited-tag');
-                        if (editedTag) {
-                            editedTag.classList.remove('d-none');
-                        }
+                        if (editedTag) editedTag.classList.toggle('d-none', !res.body.is_edited);
 
                         closeEditor();
                         var moreBtn = post.querySelector('.feed-post-more');

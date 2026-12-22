@@ -20,11 +20,11 @@ class PostFormatter
             'author_id'=> $post->user_id,
             'author' => $post->user?->name ?? 'Unknown User',
             'avatar'  =>$post->user?->avatar_url,
-            // 'time'=> $post->created_at?->diffForHumans() ?? '',
             'time'       => self::formatRelativeTime($post->created_at),
             'time_iso'   => $post->created_at?->copy()->utc()->toIso8601ZuluString() ?? '',
             'time_title' => $post->created_at?->format('d M Y, h:i A') ?? '',
-            'is_edited'=> (bool) ($post->created_at && $post->updated_at && $post->updated_at->gt($post->created_at)),
+            'is_edited'=> $post->edited_at !== null,
+            // 'is_edited'=> (bool) ($post->created_at && $post->updated_at && $post->updated_at->gt($post->created_at)),
             'audience'=> $post->privacy ?? 'public',
             'text' =>$post->caption ?? '',
             'feeling'=> $post->feeling ? 'feeling ' . ucfirst($post->feeling) : null,
@@ -41,7 +41,6 @@ class PostFormatter
         ], 
         $viewerId);
     }
-    
     
 
     public static function forCreated(Post $post, $user, array $media, ?array $document): array
@@ -72,22 +71,6 @@ class PostFormatter
             'comments'=> [],
         ],  $user->id);
     }
-
-    // public static function linkifyCaption(string $rawText): string{
-        
-    //     $linked = preg_replace_callback( '/(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/i',
-    //         function (array $matches): string {
-    //              $url  = $matches[1];
-    //             $href = stripos($url, 'http') !== 0 ? 'https://' . $url : $url;
-    //             return '<a href="' . $href . '" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none">' . $url . '</a>';
-                
-    //         },
-    //         e($rawText)
-    //     );
-
-    //     return nl2br($linked);
-        
-    // }
 
     public static function linkifyCaption(?string $rawText): string
     {
