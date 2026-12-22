@@ -6,6 +6,10 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
+    'App\\Core\\Enums\\Privacy' => $baseDir . '/app/Core/Enums/Privacy.php',
+    'App\\Core\\Enums\\ReactionType' => $baseDir . '/app/Core/Enums/ReactionType.php',
+    'App\\Core\\Http\\Requests\\JsonFormRequest' => $baseDir . '/app/Core/Http/Requests/JsonFormRequest.php',
+    'App\\Core\\Repositories\\BaseRepository' => $baseDir . '/app/Core/Repositories/BaseRepository.php',
     'App\\Extensions\\SecureDatabaseSessionHandler' => $baseDir . '/app/Extensions/SecureDatabaseSessionHandler.php',
     'App\\Http\\Controllers\\Admin\\AuthController' => $baseDir . '/app/Http/Controllers/Admin/AuthController.php',
     'App\\Http\\Controllers\\Admin\\CategoryController' => $baseDir . '/app/Http/Controllers/Admin/CategoryController.php',

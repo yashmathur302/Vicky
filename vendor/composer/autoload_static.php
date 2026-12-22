@@ -568,6 +568,10 @@ class ComposerStaticInit53b5d56b3b7e3cbac1713e68c8850f6c
     );
 
     public static $classMap = array (
+        'App\\Core\\Enums\\Privacy' => __DIR__ . '/../..' . '/app/Core/Enums/Privacy.php',
+        'App\\Core\\Enums\\ReactionType' => __DIR__ . '/../..' . '/app/Core/Enums/ReactionType.php',
+        'App\\Core\\Http\\Requests\\JsonFormRequest' => __DIR__ . '/../..' . '/app/Core/Http/Requests/JsonFormRequest.php',
+        'App\\Core\\Repositories\\BaseRepository' => __DIR__ . '/../..' . '/app/Core/Repositories/BaseRepository.php',
         'App\\Extensions\\SecureDatabaseSessionHandler' => __DIR__ . '/../..' . '/app/Extensions/SecureDatabaseSessionHandler.php',
         'App\\Http\\Controllers\\Admin\\AuthController' => __DIR__ . '/../..' . '/app/Http/Controllers/Admin/AuthController.php',
         'App\\Http\\Controllers\\Admin\\CategoryController' => __DIR__ . '/../..' . '/app/Http/Controllers/Admin/CategoryController.php',
