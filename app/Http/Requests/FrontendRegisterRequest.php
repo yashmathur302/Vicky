@@ -6,7 +6,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use App\Models\User;
+use App\Repositories\UserRepository;
 use Illuminate\Validation\Rules\Password;
 
 class FrontendRegisterRequest extends FormRequest
@@ -18,7 +18,7 @@ class FrontendRegisterRequest extends FormRequest
          return true;
 }
 
-    public function rules()
+    public function rules(UserRepository $users)
     {
         return [
             'name' => 'required|string|max:255',
@@ -33,14 +33,12 @@ class FrontendRegisterRequest extends FormRequest
             'email' => [
                'bail',
                 'required',
-                 'string',
-                'max: 255',
-               'email: rfc,strict',      
-                function ($attribute, $value, $fail) {
-                    $cleanEmail = strtolower(trim((string) $value));
-
-                    if (User::where('email_hash', blind_hash($cleanEmail))->exists()) {
-                              $fail('The email has already been taken.');
+                'string',
+                'max:255',
+                'email:rfc,strict',
+                function ($attribute, $value, $fail) use ($users) {
+                    if ($users->emailExists($value)) {
+                        $fail('The email has already been taken.');
                     }
                 },
             ],

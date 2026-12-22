@@ -32,6 +32,7 @@ use Illuminate\Support\Str;
 use App\Models\Report;
 use App\Models\SecurityAlert;
 use App\Support\SecurityAlertLink;
+use App\Services\Auth\RegisterService;
 
 class AuthController extends Controller
 {
@@ -43,10 +44,10 @@ class AuthController extends Controller
         return view('frontend.auth.register');
     }
 
-    public function postRegister(FrontendRegisterRequest $request)
+    public function postRegister(FrontendRegisterRequest $request, RegisterService $registerService)
     {
         try {
-            $user = DB::transaction(fn () => $this->createOrRestoreUser($request));
+            $user = $registerService->register($request->validated());
         } catch (\Throwable $th) {
             SmartLog::throttledError('Frontend Registration Error: ' . $th->getMessage(), [], 60);
 
@@ -456,40 +457,40 @@ class AuthController extends Controller
         }
     }
 
-    private function createOrRestoreUser(FrontendRegisterRequest $request): User
-    {
-        $email     = $this->normalizeEmail($request->email);
-        $emailHash = blind_hash($email);
+    // private function createOrRestoreUser(FrontendRegisterRequest $request): User
+    // {
+    //     $email     = $this->normalizeEmail($request->email);
+    //     $emailHash = blind_hash($email);
 
-        User::onlyTrashed() 
-          ->where('username', $request->username)
-            ->where('email_hash', '!=', $emailHash)
-            ->each(function (User $previousOwner) {
-                $previousOwner->username .= '_del_' . $previousOwner->id;
-                $previousOwner->saveQuietly();
-            });
+    //     User::onlyTrashed() 
+    //       ->where('username', $request->username)
+    //         ->where('email_hash', '!=', $emailHash)
+    //         ->each(function (User $previousOwner) {
+    //             $previousOwner->username .= '_del_' . $previousOwner->id;
+    //             $previousOwner->saveQuietly();
+    //         });
 
-        $user = User::onlyTrashed()->where('email_hash', $emailHash)->first();
+    //     $user = User::onlyTrashed()->where('email_hash', $emailHash)->first();
 
-        if ($user) {
-            $user->restore();
-            $user->email_verified_at             = null;
-            $user->verification_reminder_sent_at = null;
-        } else {
-            $user = new User();
-        }
+    //     if ($user) {
+    //         $user->restore();
+    //         $user->email_verified_at             = null;
+    //         $user->verification_reminder_sent_at = null;
+    //     } else {
+    //         $user = new User();
+    //     }
 
-        $user->name           = $request->name;
-        $user->email          = $email;
-        $user->email_hash     = $emailHash;
-        $user->username       = $request->username;
-        $user->password       = Hash::make($request->password);
-        $user->user_role      = 'user';
-        $user->account_status = 'active';
-        $user->save();
+    //     $user->name           = $request->name;
+    //     $user->email          = $email;
+    //     $user->email_hash     = $emailHash;
+    //     $user->username       = $request->username;
+    //     $user->password       = Hash::make($request->password);
+    //     $user->user_role      = 'user';
+    //     $user->account_status = 'active';
+    //     $user->save();
 
-        return $user;
-    }
+    //     return $user;
+    // }
 
     private function normalizeEmail(?string $email): string
     {

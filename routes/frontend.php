@@ -18,7 +18,8 @@ Route::get('/login', 'getLogin')->name('login');
 Route::post ('/login-submit', 'postLogin')->name('login.submit');
 
 Route::get('/register', 'getRegister')->name('register');
- Route::post('/register-submit', 'postRegister')->name('register.submit');
+ Route::post('/register-submit', 'postRegister')->middleware('throttle:5,1')->name('register.submit');
+//  Route::post('/register-submit', 'postRegister')->name('register.submit');
 
 Route::get('/forgot-password', 'getForgotPassword')->name('frontend.forgot.password.index');
 Route::post('/forgot-password', 'postForgotPassword')->name('frontend.forgot.password');

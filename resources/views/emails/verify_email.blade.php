@@ -13,7 +13,7 @@ Thank you for registering on our platform! Please confirm your email address by 
           Verify Email Address
 @endcomponent
 
-<span  style="color: red;">Important:</span> This link will expire in 60 minutes.
+<span  style="color: red;">Important:</span> This link will expire in 1 minutes.
 
 
 ---
