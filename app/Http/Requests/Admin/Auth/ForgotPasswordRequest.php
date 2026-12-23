@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\Admin\Auth;
 
+use App\Models\SecuritySetting;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\RateLimiter;
 
-class AdminForgotPasswordRequest extends FormRequest
+class ForgotPasswordRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -21,12 +21,13 @@ class AdminForgotPasswordRequest extends FormRequest
         ];
     }
 
+    // Limits requests per email and per IP, whichever runs out first
     public function ensureIsNotRateLimited(): void
     {
-        // Agar Email par 3 strikes ho gaye YA IP par 5 strikes ho gaye
-        if (RateLimiter::tooManyAttempts($this->emailKey(), 3) || RateLimiter::tooManyAttempts($this->ipKey(), 5)) {
-            
-            // Jo bhi limit zyada der me khulegi, uske seconds nikal lo
+        $emailLimit = SecuritySetting::valueOf('admin_forgot_email_max_attempts', 3);
+        $ipLimit = SecuritySetting::valueOf('admin_forgot_ip_max_attempts', 5);
+
+        if (RateLimiter::tooManyAttempts($this->emailKey(), $emailLimit) || RateLimiter::tooManyAttempts($this->ipKey(), $ipLimit)) {
             $seconds = max(
                 RateLimiter::availableIn($this->emailKey()),
                 RateLimiter::availableIn($this->ipKey())
@@ -34,22 +35,22 @@ class AdminForgotPasswordRequest extends FormRequest
 
             throw new HttpResponseException(response()->json([
                 'message' => 'Too many requests.',
-                'locked_seconds' => $seconds
+                'locked_seconds' => $seconds,
             ], 429));
         }
     }
 
     public function hitRateLimiter(): void
     {
-        // Dono par strike lagao (60 seconds ka lock for testing, production me ise 300 yaani 5 mins kar denge)
-        RateLimiter::hit($this->emailKey(), 60); 
-        RateLimiter::hit($this->ipKey(), 60); 
+        $decay = SecuritySetting::valueOf('admin_forgot_decay', 60);
+
+        RateLimiter::hit($this->emailKey(), $decay);
+        RateLimiter::hit($this->ipKey(), $decay);
     }
 
-    
     protected function emailKey(): string
     {
-        return 'forgot-email|' . Str::lower($this->input('email'));
+        return 'forgot-email|' . normalize_email($this->input('email'));
     }
 
     protected function ipKey(): string

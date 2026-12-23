@@ -7,6 +7,10 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Session\DatabaseSessionHandler;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Carbon\Carbon;
 
 class User extends Authenticatable
@@ -85,6 +89,52 @@ class User extends Authenticatable
     //         // }
     //     });
     // }
+
+    // Users whose role can log in to the admin panel (roles.is_admin)
+    public function scopeAdmins($query)
+    {
+        return $query->whereIn('user_role', Role::adminNames());
+    }
+
+    public function scopeNonAdmins($query)
+    {
+        return $query->whereNotIn('user_role', Role::adminNames());
+    }
+
+    // Password rules used by register, reset and the admin user forms
+    public static function passwordRules(): array
+    {
+        return [
+            Password::min(8)->max(20)->mixedCase()->numbers()->symbols(),
+            'regex:/^\S*$/', // no spaces
+        ];
+    }
+
+    /*
+     * Ends every session of this user: a new remember token stops old "remember me" cookies,
+     * and the user's rows in the sessions table are removed. The caller still has to save().
+     */
+    public function signOutEverywhere(): void
+    {
+        $this->setRememberToken(Str::random(60));
+
+        if (session()->getHandler() instanceof DatabaseSessionHandler) {
+            DB::connection(config('session.connection'))
+                ->table(config('session.table', 'sessions'))
+                ->where('user_id', $this->id)
+                ->delete();
+        }
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->user_role, Role::adminNames());
+    }
+
+    public function role()
+    {
+        return $this->belongsTo(Role::class, 'user_role', 'name');
+    }
 
     /* Relationships */
 
@@ -172,7 +222,7 @@ class User extends Authenticatable
         $cutoff = now()->subHours(24);
 
         self::withTrashed()
-            ->where('user_role', '!=', 'admin')
+            ->nonAdmins()
             ->where('account_status', 'active')
             ->where(function ($query) use ($cutoff) {
                 $query->whereNotNull('deleted_at')

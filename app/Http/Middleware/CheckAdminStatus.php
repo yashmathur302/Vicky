@@ -16,15 +16,12 @@ class CheckAdminStatus
         if ($guard->check()) {
             $user = $guard->user();
 
-            if (!in_array($user->user_role, ['admin', 'superadmin', 'subadmin'])) {
+            if (!$user->isAdmin()) {
                 return $this->terminateSession($request, 'Unauthorized access.');
             }
 
-            if ($user->userInfo) {
-                $status = strtolower($user->userInfo->account_status);
-                if (in_array($status, ['banned', 'inactive', 'suspended'])) {
-                    return $this->terminateSession($request, 'Your account has been ' . $status . '. Please contact administration.');
-                }
+            if ($user->is_banned) {
+                return $this->terminateSession($request, 'Your account has been banned. Please contact administration.');
             }
 
             if (method_exists($user, 'trashed') && $user->trashed()) {

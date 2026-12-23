@@ -6,7 +6,9 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\CategoryController;
-use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\Auth\LoginController;
+use App\Http\Controllers\Admin\Auth\ForgotPasswordController;
+use App\Http\Controllers\Admin\Auth\ResetPasswordController;
 use App\Http\Middleware\CheckAdminStatus;
 use App\Services\VerificationReminderService;
 
@@ -17,17 +19,17 @@ Route::redirect('/admin', '/admin/login');
 Route::prefix('admin')->name('admin.')->group(function () {
 
     // unsecured routes  Guest accessible
-    Route::middleware('guest:admin')->controller(AuthController::class)->group(function () {
-        
-        Route::get('/login', 'getLogin')->name('auth.login');
-         Route::post('/login', 'postLogin')->name('login');
-         
-        Route::get('/forgot/password','getForgotPassword')->name('forgot.password.index');
-         Route::post('/forgot/password', 'postForgotPassword')->name('forgot.password');
+    Route::middleware('guest:admin')->group(function () {
 
-        Route::get('/reset-password/{token}', 'getResetPassword')->name('password.reset.index');
-        Route::post('/reset-password', 'postResetPassword')->name('password.reset');
-        
+        Route::get('/login', [LoginController::class, 'getLogin'])->name('auth.login');
+        Route::post('/login', [LoginController::class, 'postLogin'])->middleware('throttle:admin-login')->name('login');
+
+        Route::get('/forgot/password', [ForgotPasswordController::class, 'getForgotPassword'])->name('forgot.password.index');
+        Route::post('/forgot/password', [ForgotPasswordController::class, 'postForgotPassword'])->name('forgot.password');
+
+        Route::get('/reset-password/{token}', [ResetPasswordController::class, 'getResetPassword'])->name('password.reset.index');
+        Route::post('/reset-password', [ResetPasswordController::class, 'postResetPassword'])->name('password.reset');
+
     });
 
     // secured routes (user Ruotes)
@@ -35,7 +37,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         
         Route::get('/keep-active', function() { return response()->json(['status' => 'active']); })->name('keep.active');
         
-        Route::post('/logout', [AuthController::class, 'postLogout'])->name('logout');
+        Route::post('/logout', [LoginController::class, 'postLogout'])->name('logout');
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         
 

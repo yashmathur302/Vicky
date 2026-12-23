@@ -25,6 +25,7 @@ class RegisterService
 
             if ($user) {
                 $user->restore();
+                $user->last_login = null;
                 $user->email_verified_at = null;
                 $user->verification_reminder_sent_at = null;
                 // old remember me cookies must not log into the restored account

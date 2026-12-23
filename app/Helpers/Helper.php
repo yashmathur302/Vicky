@@ -77,6 +77,16 @@ if (!function_exists('uploadFile')) {
 
 }
 
+if (!function_exists('normalize_email')) {
+
+    function normalize_email($email) {
+
+        return strtolower(trim((string) $email));
+
+    }
+
+}
+
 // Ye function plain text lega aur hamesha same hash return karega
 
 if (!function_exists('blind_hash')) {
