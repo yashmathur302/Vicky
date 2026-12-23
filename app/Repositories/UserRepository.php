@@ -16,7 +16,6 @@ class UserRepository
         return User::onlyTrashed()->where('email_hash', blind_hash($email))->first();
     }
 
-    // Deleted accounts (with a different email) give their username back, so a new user can take it
     public function freeUsernameFromDeleted(string $username, string $email): void
     {
         User::onlyTrashed()
@@ -27,6 +26,19 @@ class UserRepository
                 $oldUser->saveQuietly();
             });
     }
+
+    // Only normal users can log
+    public function findForLogin(string $loginId): ?User
+    {
+        $query = User::where('user_role', 'user');
+
+        if (filter_var($loginId, FILTER_VALIDATE_EMAIL)) {
+            return $query->where('email_hash', blind_hash($loginId))->first();
+        }
+
+        return $query->where('username', $loginId)->first();
+    }
+
 
     public function save(User $user): User
     {

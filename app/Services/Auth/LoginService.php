@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services\Auth;
+
+use App\Models\User;
+use App\Repositories\UserRepository;
+use App\Services\EmailService;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+
+class LoginService
+{
+    private const MAX_ATTEMPTS = 5;
+    private const ATTEMPT_WINDOW_TIME = 600;  // 10 minutes
+    private const LOCK_LEVEL_TIME = 1200;     // 20 minutes
+
+    // lock level => lock time in seconds, every new lock in the window is longer
+    private const LOCK_DURATIONS = [1 => 60, 2 => 120, 3 => 180, 4 => 240, 5 => 300];
+
+    public function __construct(
+        private UserRepository $users,
+        private EmailService $emailService,
+    ) {
+    }
+
+    public function authenticate(string $loginId, string $password): User
+    {
+        $user = $this->users->findForLogin(trim($loginId));
+
+        if (! $user) {
+            throw ValidationException::withMessages(['login_id' => trans('auth.failed')]);
+        }
+
+        $this->banIfStillUnverified($user);
+
+        if ($user->is_banned) {
+            $message = $user->email_verified_at
+                ? 'Your account has been banned by the administration. You cannot access this platform.'
+                : 'Your account has been suspended because your email address was not verified.';
+
+            throw new HttpResponseException(response()->json(['message' => $message], 403));
+        }
+
+        $attemptKey = 'frontend-login-attempts|' . $user->id;
+        $lockLevelKey = 'frontend-lock-level|' . $user->id;
+        $hardLockKey = 'frontend-hard-lock|' . $user->id;
+
+        $this->checkHardLock($hardLockKey);
+
+        if (! Hash::check($password, $user->password)) {
+            $this->handleFailedPassword($user, $attemptKey, $lockLevelKey, $hardLockKey);
+        }
+
+        RateLimiter::clear($attemptKey);
+        Cache::forget($lockLevelKey);
+        Cache::forget($hardLockKey);
+
+        return $user;
+    }
+
+    // Same limit the reminder service uses (config/verification.php)
+    private function banIfStillUnverified(User $user): void
+    {
+        if ($user->email_verified_at || $user->is_banned) {
+            return;
+        }
+
+        if ($user->created_at->diffInMinutes(now()) < config('verification.ban_after_minutes')) {
+            return;
+        }
+
+        $user->is_banned = 1;
+        $this->users->save($user);
+
+        $this->emailService->sendBannedEmail($user);
+    }
+
+    private function checkHardLock(string $hardLockKey): void
+    {
+        $secondsLeft = $this->remainingLockSeconds($hardLockKey);
+
+        if ($secondsLeft > 0) {
+            throw $this->lockedResponse($secondsLeft);
+        }
+    }
+
+    private function remainingLockSeconds(string $hardLockKey): int
+    {
+        $unlockAt = Cache::get($hardLockKey);
+
+        if (! is_numeric($unlockAt)) {
+            return 0;
+        }
+
+        $remaining = (int) $unlockAt - now()->timestamp;
+
+        if ($remaining <= 0) {
+            Cache::forget($hardLockKey);
+
+            return 0;
+        }
+
+        return $remaining;
+    }
+
+    private function handleFailedPassword(User $user, string $attemptKey, string $lockLevelKey, string $hardLockKey): void
+    {
+        RateLimiter::hit($attemptKey, self::ATTEMPT_WINDOW_TIME);
+        $retriesLeft = RateLimiter::retriesLeft($attemptKey, self::MAX_ATTEMPTS);
+
+        if ($retriesLeft > 0) {
+            throw ValidationException::withMessages([
+                'login_id' => trans('auth.failed') . " You have {$retriesLeft} attempts left.",
+            ]);
+        }
+
+        $level = min((int) Cache::get($lockLevelKey, 0) + 1, count(self::LOCK_DURATIONS));
+        $lockDuration = self::LOCK_DURATIONS[$level];
+
+        Cache::put($lockLevelKey, $level, self::LOCK_LEVEL_TIME);
+        Cache::put($hardLockKey, now()->addSeconds($lockDuration)->timestamp, $lockDuration);
+        RateLimiter::clear($attemptKey);
+
+        $this->emailService->sendAccountLockedEmail($user, $lockDuration);
+
+        throw $this->lockedResponse($lockDuration);
+    }
+
+    private function lockedResponse(int $seconds): HttpResponseException
+    {
+        return new HttpResponseException(
+            response()->json([
+                'message' => 'Too many login attempts.',
+                'locked_seconds' => $seconds,
+            ], 429)->header('Retry-After', $seconds)
+        );
+    }
+}
