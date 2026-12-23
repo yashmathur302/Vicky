@@ -14,14 +14,10 @@
 
     
 
-    <!-- Icons & Core CSS -->
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     
-
-    <!-- Theme CSS -->
 
 
     <link rel="stylesheet" href="{{ asset('admin/css/style.css') }}" />
@@ -30,9 +26,7 @@
 
     <style>
 
-        /* Custom CSS to perfectly center the login card */
-
-        .auth-wrapper {
+         .auth-wrapper {
 
             min-height: 100vh;
 
@@ -84,9 +78,7 @@
 
     <script>
 
-        // 1. SWEETALERT TOAST NOTIFICATIONS
-
-        const Toast = Swal.mixin({
+          const Toast = Swal.mixin({
 
             toast: true,
 
@@ -110,9 +102,7 @@
 
 
 
-        // Backend Middleware se aane wale messages yahan show honge
-
-        @if(session('success'))
+         @if(session('success'))
 
             Toast.fire({ icon: 'success', title: "{{ session('success') }}" });
 
@@ -132,9 +122,7 @@
 
         $(document).ready(function() {
 
-            // GLOBAL EYE ICON TOGGLE FOR AUTH PAGES
-
-            $(document).on('click', '.toggle-password, #togglePassword', function() {
+             $(document).on('click', '.toggle-password, #togglePassword', function() {
 
                 let input = $(this).closest('.input-group').find('input');
 
