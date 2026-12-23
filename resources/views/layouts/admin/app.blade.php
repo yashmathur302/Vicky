@@ -11,27 +11,20 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@yaireo/tagify/dist/tagify.css" rel="stylesheet" type="text/css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-
-    <!-- CSS Files -->
-    <link rel="stylesheet" href="{{ asset('admin/css/style.css') }}" />
-    <!-- Dynamic Page Styles -->
-    @stack('style')
+ <link rel="stylesheet" href="{{ asset('admin/css/style.css') }}" />
+     @stack('style')
   </head>
   <body>
     <div class="wrapper">
-      <!-- Sidebar -->
-      @include('layouts.admin.partials.sidebar')
+       @include('layouts.admin.partials.sidebar')
       <div class="main-panel">
-        <!-- Header / Topbar -->
-        @include('layouts.admin.partials.header')
-        <!-- Main Content -->
+         @include('layouts.admin.partials.header')
         <div class="container">
           <div class="page-inner">
             @yield('content')
           </div>
         </div>
-        <!-- Footer -->
-        @include('layouts.admin.partials.footer')
+         @include('layouts.admin.partials.footer')
       </div>
     </div>
 
@@ -44,11 +37,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.10.0/js/bootstrap-datepicker.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
-    <!-- jQuery Scrollbar -->
      <script src="{{ asset('admin/js/main.js') }}"></script>
 
-    {{-- GLOBAL MODALS (Available on all pages) --}}
-  
+   
     <div class="modal fade" id="globalImageViewerModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
@@ -63,8 +54,7 @@
         </div>
     </div>
 
-    {{-- GLOBAL ADMIN SCRIPTS --}}
-    @php
+     @php
         $recallerName = Auth::guard()->getRecallerName();
         $isRemembered = Auth::check() && request()->hasCookie($recallerName);
     @endphp
