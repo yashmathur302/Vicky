@@ -4,13 +4,11 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontendForgotPasswordRequest;
-use App\Http\Requests\FrontendLoginRequest;
 use App\Http\Requests\FrontendReportRequest;
 use App\Http\Requests\FrontendResetPasswordRequest;
 use App\Mail\EmailVerifiedConfirmation;
 use App\Mail\FrontendPasswordResetMail;
 use App\Mail\PasswordResetSuccessMail;
-use App\Models\LoginHistory;
 use App\Models\PasswordResetHistory;
 use App\Models\User;
 use App\Support\ClientInfo;
@@ -29,37 +27,39 @@ use Illuminate\Support\Str;
 use App\Models\Report;
 use App\Models\SecurityAlert;
 use App\Support\SecurityAlertLink;
-use App\Services\Auth\LoginTrackingService;
 use App\Services\EmailService;
+// use App\Models\LoginHistory;
+// use App\Services\Auth\LoginTrackingService;
+// use App\Http\Requests\FrontendLoginRequest;
 
 class AuthController extends Controller
 {
     private const RESET_LINK_INVALID = 'invalid';
     private const RESET_WINDOW_EXPIRED = 'window_expired';
 
-    public function getLogin()
-    {
-        return response()->view('frontend.auth.login')
-            ->header(  'Accept-CH',
-                'Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform-Version'
-            );
-    }
+    // public function getLogin()
+    // {
+    //     return response()->view('frontend.auth.login')
+    //         ->header(  'Accept-CH',
+    //             'Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform-Version'
+    //         );
+    // }
 
-    public function postLogin(FrontendLoginRequest $request, LoginTrackingService $loginTracking)
-    {
-       $user = $request->authenticate();
-        Auth::guard('web')->login($user, $request->boolean('remember'));
-        $loginTracking->record($request, $user);
-        return response()->json([  'message'  => 'Authentication successful. Redirecting...',
-            'redirect' => route('home'),
-        ]);
-    }
+    // public function postLogin(FrontendLoginRequest $request, LoginTrackingService $loginTracking)
+    // {
+    //    $user = $request->authenticate();
+    //     Auth::guard('web')->login($user, $request->boolean('remember'));
+    //     $loginTracking->record($request, $user);
+    //     return response()->json([  'message'  => 'Authentication successful. Redirecting...',
+    //         'redirect' => route('home'),
+    //     ]);
+    // }
 
-    public function postLogout(Request $request)
-    {
-     $this->logoutCurrentSession($request);
-      return redirect()->route('login');
-    }
+    // public function postLogout(Request $request)
+    // {
+    //  $this->logoutCurrentSession($request);
+    //   return redirect()->route('login');
+    // }
 
     public function verifyEmail(Request $request, $id, $hash)
     {
@@ -192,22 +192,6 @@ class AuthController extends Controller
 
             $reportUrl = null;
             $reportUrl = SecurityAlertLink::forEmail($user, SecurityAlert::TYPE_PASSWORD_RESET_REQUEST);
-            
-            // try {
-            //  $reportUrl = URL::temporarySignedRoute(
-            //     'account.report',
-            //     now()->addMinutes(5),
-            //     [
-            //         'user' => $user->id,
-            //         'hash' => sha1($user->email),
-            //     ]
-            //  );
-            // } 
-            // catch (\Throwable $routeError) {
-            //     Log::error('Report URL Generation Error: ' . $routeError->getMessage(), [ 'file' => $routeError->getFile(),
-            //         'line' => $routeError->getLine(),
-            //     ]);
-            // }
 
             try {
                 Mail::to($user->email)->send(
@@ -452,49 +436,6 @@ class AuthController extends Controller
         ->delete();
     }
     }
-
-    // private function updateLoginTracking(Request $request, User $user): void
-    // {
-    //     try {
-    //         $clientInfo = ClientInfo::extract($request);
-    //         $currentIp  = ClientInfo::getRealIp($request);
-    //         $user->ip_address=  $currentIp;
-    //         $user->browser=  $clientInfo['browser'];
-    //         $user->operating_system =  $clientInfo['operating_system'];
-    //         $user->last_login  = now();
-    //         $user->account_status= 'active';
-    //         $user->session= $request->session()->getId();
-    //         $user->save();
-
-    //         LoginHistory::create([
-    //             'user_id'   => $user->id,
-    //             'ip_address'=> $currentIp,
-    //             'browser'  =>$clientInfo['browser'],
-    //             'operating_system' =>$clientInfo['operating_system'],
-    //         ]);
-    //     } catch (\Throwable $e) {
-    //         SmartLog::throttledError('Login Tracking Failed: ' . $e->getMessage(), [], 60);
-    //     }
-    // }
-
-    // private function sendVerificationEmail(User $user): bool
-    // {
-    //     try {
-    //         $verificationUrl = URL::temporarySignedRoute(
-    //         'verification.verify',
-    //             now()->addMinutes(1),
-    //             ['id' => $user->id, 'hash' => sha1($user->email)]
-    //         );
-
-    //         Mail::to($user->email)->send(new VerifyUserEmail($user, $verificationUrl));
-
-    //         return true;
-    //     } catch (\Throwable $e) {
-    //         SmartLog::throttledError('Verification Mail Failed to Send: ' . $e->getMessage(), [], 60);
-
-    //         return false;
-    //     }
-    // }
 
     private function resetClickKey(string $email): string
     { return 'reset-click|' . $email;}

@@ -10,6 +10,9 @@ use Illuminate\Database\ConnectionInterface;
 use App\View\Composers\SidebarLeftComposer;
 use App\View\Composers\NavbarComposer;
 use Illuminate\Support\Facades\View;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,6 +42,19 @@ class AppServiceProvider extends ServiceProvider
             $connection = $app['db']->connection($app['config']['session.connection']);
 
             return new SecureDatabaseSessionHandler($connection, $table, $lifetime, $app);
+        });
+
+        
+        // Named limiters keep a separate counter per route, a plain throttle:5,1 would share one counter per IP
+        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(5)->by($request->ip())->response(function (Request $request, array $headers) {
+                return response()->json([
+                    'message' => 'Too many login attempts.',
+                    'locked_seconds' => (int) $headers['Retry-After'],
+                ], 429, $headers);
+            });
         });
     }
 }
