@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
-    public function getList(Request $request)
+    public function index(Request $request)
     {
         $query = Category::orderBy('created_at', 'desc');
 
@@ -24,7 +24,7 @@ class CategoryController extends Controller
         return view('admin.categories.list', compact('categories'));
     }
 
-    public function postCreate(Request $request)
+    public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'name'   => 'required|string|max:255|unique:categories,name',
@@ -47,7 +47,7 @@ class CategoryController extends Controller
         return response()->json(['message' => 'Category created successfully.', 'status' => 'success']);
     }
 
-    public function postUpdate(Request $request, $id)
+    public function update(Request $request, $id)
     {
         $category = Category::findOrFail($id);
 

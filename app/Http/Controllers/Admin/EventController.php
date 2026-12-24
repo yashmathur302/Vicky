@@ -33,7 +33,7 @@ class EventController extends Controller
     }
 
     // Events List Page
-    public function getList(Request $request)
+    public function index(Request $request)
     {
         $this->syncEventStatuses();
 
@@ -56,7 +56,7 @@ class EventController extends Controller
     }
 
     // Get Update page
-    public function getUpdate(Request $request, $id)
+    public function edit(Request $request, $id)
     {
 
         $this->syncEventStatuses();
@@ -69,7 +69,7 @@ class EventController extends Controller
     }
 
     // Event Update Database Save Karega
-    public function postUpdate(Request $request, $id)
+    public function update(Request $request, $id)
     {
         $validator = Validator::make($request->all(), [
             'user_id'       => 'required|exists:users,id',

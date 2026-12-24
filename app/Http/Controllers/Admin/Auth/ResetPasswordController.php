@@ -15,7 +15,7 @@ class ResetPasswordController extends Controller
     {
     }
 
-    public function getResetPassword(Request $request, string $token)
+    public function showResetForm(Request $request, string $token)
     {
         $email = normalize_email($request->email);
         $linkStatus = $this->auth->checkResetLink($email, $token, startTimer: true);
@@ -33,7 +33,7 @@ class ResetPasswordController extends Controller
         return view('admin.auth.reset-password', compact('token', 'email'));
     }
 
-    public function postResetPassword(ResetPasswordRequest $request)
+    public function reset(ResetPasswordRequest $request)
     {
         $email = normalize_email($request->email);
         $linkStatus = $this->auth->checkResetLink($email, $request->token, startTimer: false);

@@ -14,12 +14,12 @@ class LoginController extends Controller
     {
     }
 
-    public function getLogin()
+    public function showLoginForm()
     {
         return view('admin.auth.login');
     }
 
-    public function postLogin(LoginRequest $request)
+    public function login(LoginRequest $request)
     {
         $this->auth->login($request->login_id, $request->password, $request->boolean('remember'));
         $request->session()->regenerate();
@@ -30,7 +30,7 @@ class LoginController extends Controller
         ]);
     }
 
-    public function postLogout(Request $request)
+    public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
         $request->session()->regenerateToken();

@@ -21,14 +21,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // unsecured routes  Guest accessible
     Route::middleware('guest:admin')->group(function () {
 
-        Route::get('/login', [LoginController::class, 'getLogin'])->name('auth.login');
-        Route::post('/login', [LoginController::class, 'postLogin'])->middleware('throttle:admin-login')->name('login');
+        Route::get('/login', [LoginController::class, 'showLoginForm'])->name('auth.login');
+        Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:admin-login')->name('login');
 
-        Route::get('/forgot/password', [ForgotPasswordController::class, 'getForgotPassword'])->name('forgot.password.index');
-        Route::post('/forgot/password', [ForgotPasswordController::class, 'postForgotPassword'])->name('forgot.password');
+        Route::get('/forgot/password', [ForgotPasswordController::class, 'showForgotForm'])->name('forgot.password.index');
+        Route::post('/forgot/password', [ForgotPasswordController::class, 'sendResetLink'])->name('forgot.password');
 
-        Route::get('/reset-password/{token}', [ResetPasswordController::class, 'getResetPassword'])->name('password.reset.index');
-        Route::post('/reset-password', [ResetPasswordController::class, 'postResetPassword'])->name('password.reset');
+        Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset.index');
+        Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.reset');
 
     });
 
@@ -37,36 +37,34 @@ Route::prefix('admin')->name('admin.')->group(function () {
         
         Route::get('/keep-active', function() { return response()->json(['status' => 'active']); })->name('keep.active');
         
-        Route::post('/logout', [LoginController::class, 'postLogout'])->name('logout');
+        Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         
 
         Route::prefix('users')->name('users.')->controller(UserController::class)->group(function () {
             
-            Route::get('list',  'getList')->name('list');
-            Route::get('create', 'getCreate')->name('create.index');
-            Route::post('create',  'postCreate')->name('create');
-            Route::get('update/{id}', 'getUpdate')->name('update.index');
-             Route::post('update/{id}', 'postUpdate')->name('update');
-            Route::delete('delete/{id}', 'destroy')->name('delete'); 
-            Route::post('change/status/{id}', 'getChangeStatus')->name('change.status');
-            Route::get('banned-users', 'getBannedList')->name('banned_user');
-            
-            });
+            Route::get('list', 'index')->name('list');
+            Route::get('create', 'create')->name('create.index');
+            Route::post('create', 'store')->name('create');
+            Route::get('update/{id}', 'edit')->name('update.index');
+            Route::post('update/{id}', 'update')->name('update');
+            Route::delete('delete/{id}', 'destroy')->name('delete');
+            Route::get('banned-users', 'banned')->name('banned_user');
+        });
 
         Route::prefix('events')->name('events.')->controller(EventController::class)->group(function () {
-            Route::get('list', 'getList')->name('list');
-            Route::get('update/{id}', 'getUpdate')->name('update.index');
-            Route::post('update/{id}', 'postUpdate')->name('update');
+            Route::get('list', 'index')->name('list');
+            Route::get('update/{id}', 'edit')->name('update.index');
+            Route::post('update/{id}', 'update')->name('update');
             Route::delete('delete/{id}', 'destroy')->name('delete');
-          });
+        });
 
         Route::prefix('categories')->name('categories.')->controller(CategoryController::class)->group(function () {
-            Route::get('list', 'getList')->name('list');
-            Route::post('create', 'postCreate')->name('create');
-            Route::post('update/{id}', 'postUpdate')->name('update');
+            Route::get('list', 'index')->name('list');
+            Route::post('create', 'store')->name('create');
+            Route::post('update/{id}', 'update')->name('update');
             Route::delete('delete/{id}', 'destroy')->name('delete');
-         });
+        });
     }); 
     
 });

@@ -21,7 +21,7 @@ class UserController extends Controller
     ) {
     }
 
-    public function getList(Request $request)
+    public function index(Request $request)
     {
         User::syncInactiveStatuses(true);
 
@@ -30,20 +30,20 @@ class UserController extends Controller
         return view('admin.users.list', compact('users'));
     }
 
-    public function getBannedList(Request $request)
+    public function banned(Request $request)
     {
         $users = $this->users->list($request->search_name, bannedOnly: true);
 
         return view('admin.users.banned_user', compact('users'));
     }
 
-    public function getCreate()
+    public function create()
     {
         return view('admin.users.create');
     }
 
     // Same create-or-restore steps as frontend sign-up
-    public function postCreate(StoreUserRequest $request, RegisterService $registerService)
+    public function store(StoreUserRequest $request, RegisterService $registerService)
     {
         try {
             $user = $registerService->register($request->validated());
@@ -59,7 +59,7 @@ class UserController extends Controller
         return response()->json(['message' => 'User created successfully.', 'status' => 'success']);
     }
 
-    public function getUpdate($id)
+    public function edit($id)
     {
         User::syncInactiveStatuses();
         PasswordResetHistory::syncExpiredStatuses(true);
@@ -70,7 +70,7 @@ class UserController extends Controller
         return view('admin.users.update', compact('user', 'loginHistories'));
     }
 
-    public function postUpdate(UpdateUserRequest $request, $id)
+    public function update(UpdateUserRequest $request, $id)
     {
         // Admin accounts can't be managed from this module
         $user = $this->users->findManageable((int) $id);

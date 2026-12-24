@@ -12,12 +12,12 @@ class ForgotPasswordController extends Controller
     {
     }
 
-    public function getForgotPassword()
+    public function showForgotForm()
     {
         return view('admin.auth.forgot-password');
     }
 
-    public function postForgotPassword(ForgotPasswordRequest $request)
+    public function sendResetLink(ForgotPasswordRequest $request)
     {
         $request->ensureIsNotRateLimited();
 
