@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -206,11 +205,11 @@ class AuthController extends Controller
                     'created_at' => $tokenCreatedAt,
                 ]);
             } catch (\Throwable $th) {
-                Log::error('Password Reset Mail Dispatch Failed: ' . $th->getMessage(), [
-                    'email' => $cleanEmail,
+                // No email in the log: emails are stored encrypted, logs are plain text
+                SmartLog::throttledError('Password Reset Mail Dispatch Failed: ' . $th->getMessage(), [
                     'file'  => $th->getFile(),
                     'line'  => $th->getLine(),
-                ]);
+                ], 60);
             }
         }
 
@@ -301,7 +300,7 @@ class AuthController extends Controller
             ]);
         } 
         catch (\Throwable $e) {
-            Log::error('Frontend Password Reset Error: ' . $e->getMessage());
+            SmartLog::throttledError('Frontend Password Reset Error: ' . $e->getMessage(), [], 60);
 
             return response()->json(['message' => 'Something went wrong. Please try again.'], 500);
         }

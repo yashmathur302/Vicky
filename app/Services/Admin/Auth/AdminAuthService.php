@@ -14,7 +14,6 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -102,7 +101,7 @@ class AdminAuthService
             // Admins get no "report" link in the lock email
             Mail::to($user->email)->send(new FrontendAccountLockedMail($user, $lockDuration, route('admin.forgot.password.index'), null));
         } catch (\Exception $e) {
-            Log::error('Admin Lockout Mail Failed to send: ' . $e->getMessage(), ['user_id' => $user->id]);
+            SmartLog::throttledError('Admin Lockout Mail Failed to send: ' . $e->getMessage(), ['user_id' => $user->id], 60);
         }
 
         // Fresh attempts once the lock ends

@@ -2,7 +2,6 @@
 // use Illuminate\Support\Facades\Storage;
 
 use Intervention\Image\Facades\Image;
-use Illuminate\Support\Facades\Log;
 
 if (!function_exists('uploadFile')) {
     function uploadFile($filename, $cropWidth = null, $cropHeight = null, $folder = 'default', $oldFileName = null, $customFile = null, $forceName = null)
@@ -67,7 +66,7 @@ if (!function_exists('uploadFile')) {
 
         } catch (\Throwable $th) {
 
-            Log::error('Image Upload Error: ' . $th->getMessage());
+            \App\Support\SmartLog::throttledError('Image Upload Error: ' . $th->getMessage(), [], 60);
 
             return null;
 

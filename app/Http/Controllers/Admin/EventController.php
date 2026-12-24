@@ -8,7 +8,6 @@ use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Support\SmartLog;
@@ -192,7 +191,6 @@ class EventController extends Controller
 
         } catch (\Throwable $th) {
             DB::rollBack();
-            // Log::error('Event Deletion Failed: ' . $e->getMessage());
             SmartLog::throttledError('Event Deletion Failed: ' . $th->getMessage(), [], 60);
             return redirect()->back()->with('error', 'Failed to delete event. Please try again.');
         }
