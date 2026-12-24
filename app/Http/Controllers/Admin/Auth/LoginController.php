@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\LoginRequest;
-use App\Services\Auth\AdminAuthService;
+use App\Services\Admin\Auth\AdminAuthService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 

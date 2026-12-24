@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\ResetPasswordRequest;
 use App\Models\SecuritySetting;
-use App\Services\Auth\AdminAuthService;
+use App\Services\Admin\Auth\AdminAuthService;
 use App\Support\SmartLog;
 use Illuminate\Http\Request;
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Auth;
+namespace App\Services\Admin\Auth;
 
 use App\Mail\AdminPasswordResetMail;
 use App\Mail\FrontendAccountLockedMail;

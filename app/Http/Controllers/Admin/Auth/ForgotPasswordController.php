@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\ForgotPasswordRequest;
-use App\Services\Auth\AdminAuthService;
+use App\Services\Admin\Auth\AdminAuthService;
 
 class ForgotPasswordController extends Controller
 {
