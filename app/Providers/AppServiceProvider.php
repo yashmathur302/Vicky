@@ -66,6 +66,7 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Too many login attempts.',
                     'locked_seconds' => (int) $headers['Retry-After'],
                 ], 429, $headers));
+        });
         RateLimiter::for('password-reset', function (Request $request) {
             return Limit::perMinute(10)->by($request->ip())->response(function (Request $request, array $headers) {
                 return response()->json([
