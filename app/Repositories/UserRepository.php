@@ -81,7 +81,7 @@ class UserRepository
         return User::with('userInfo')
             ->nonAdmins()
             ->when($bannedOnly, fn ($query) => $query->where('is_banned', 1))
-            ->when($search, fn ($query) => $query->where('name', 'like', $search . '%'))
+            ->when($search, fn ($query) => $query->where('name', 'like', escape_like($search) . '%'))
             ->orderBy('created_at', 'desc')
             ->paginate(15);
     }

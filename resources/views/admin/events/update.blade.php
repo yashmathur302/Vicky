@@ -59,7 +59,7 @@
                                  <option value="">Select Category</option>
                                  @foreach ($categories as $category)
                                     <option value="{{ $category->id }}" @selected(old('category_id', $event->category_id) == $category->id)>
-                                        {{ $category->name }}
+                                        {{ $category->name }}@if ($category->status !== 'active') (inactive)@endif
                                     </option>
                                  @endforeach
                                 </select>

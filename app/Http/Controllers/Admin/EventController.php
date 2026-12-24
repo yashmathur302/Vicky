@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Support\SmartLog;
 use App\Models\Category;
+use App\Repositories\CategoryRepository;
 
 class EventController extends Controller
 {
@@ -41,7 +42,7 @@ class EventController extends Controller
 
         // Filters
         if ($request->filled('search_title')) {
-            $query->where('title', 'like', $request->search_title . '%');
+            $query->where('title', 'like', escape_like($request->search_title) . '%');
         }
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -50,7 +51,7 @@ class EventController extends Controller
             $query->where('category_id', $request->category_id);
         }
         $events = $query->paginate(15);
-        $categories = Category::where('status', 'active')->get();
+        $categories = Category::active()->get();
 
         return view('admin.events.list', compact('events', 'categories'));
     }
@@ -62,7 +63,7 @@ class EventController extends Controller
         $this->syncEventStatuses();
         
         $event = Event::findOrFail($id);
-        $categories = Category::where('status', 'active')->get();
+        $categories = app(CategoryRepository::class)->forDropdown($event->category_id);
         $users = User::where('id', $event->user_id)->get();
         
         return view('admin.events.update', compact('event', 'categories', 'users'));

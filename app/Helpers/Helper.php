@@ -76,6 +76,17 @@ if (!function_exists('uploadFile')) {
 
 }
 
+// For "starts with" searches: % and _ typed by the user are matched literally, not as wildcards
+if (!function_exists('escape_like')) {
+
+    function escape_like($value) {
+
+        return addcslashes((string) $value, '\\%_');
+
+    }
+
+}
+
 if (!function_exists('normalize_email')) {
 
     function normalize_email($email) {
