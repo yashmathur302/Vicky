@@ -47,17 +47,22 @@ class PasswordResetHistory extends Model
                 Cache::put('sync_password_reset_expired', true, 30);
             }
 
-            $cutoff = now()->subSeconds(self::LINK_EXPIRY_SECONDS);
+            // $cutoff = now()->subSeconds(self::LINK_EXPIRY_SECONDS);
+            $linkExpiry = SecuritySetting::valueOf('frontend_reset_link_expiry', self::LINK_EXPIRY_SECONDS);
+            $cutoff = now()->subSeconds($linkExpiry);
 
-            // 1. Overdue pending records ko 'expired' mark karo
+            // Overdue pending records ko 'expired' mark karo
             self::where('status', self::STATUS_PENDING)
                 ->where('created_at', '<=', $cutoff)
                 ->update(['status' => self::STATUS_EXPIRED]);
 
-            // 2. Unke dead tokens ko password_reset_tokens se hatao
+            // Dead tokens removal, Admin ke links zyada der chal sakte hain
+            $tokenLifetime = max($linkExpiry, SecuritySetting::valueOf('admin_reset_link_expiry', 120));
+
             DB::table('password_reset_tokens')
-                ->where('created_at', '<=', $cutoff)
+                ->where('created_at', '<=', now()->subSeconds($tokenLifetime))
                 ->delete();
+
         } catch (\Throwable $e) {
             SmartLog::throttledError('PasswordResetHistory Sync Failed: ' . $e->getMessage(), [], 60);
         }

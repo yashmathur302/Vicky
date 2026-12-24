@@ -5,11 +5,12 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Frontend\AuthController as FrontendAuthController;
 
 use App\Http\Controllers\Frontend\HomeController;
-
 use App\Http\Controllers\Frontend\PostController;
 use App\Http\Controllers\Frontend\CommentController;
 use App\Http\Controllers\Frontend\Auth\RegisterController;
 use App\Http\Controllers\Frontend\Auth\LoginController;
+use App\Http\Controllers\Frontend\Auth\ForgotPasswordController;
+use App\Http\Controllers\Frontend\Auth\ResetPasswordController;
 
 
 // Guest routes
@@ -24,11 +25,18 @@ Route::post('/login-submit', [LoginController::class, 'store'])->middleware('thr
 Route::get('/register', [RegisterController::class, 'create'])->name('register');
 Route::post('/register-submit', [RegisterController::class, 'store'])->middleware('throttle:register')->name('register.submit');
 
-Route::get('/forgot-password', 'getForgotPassword')->name('frontend.forgot.password.index');
-Route::post('/forgot-password', 'postForgotPassword')->name('frontend.forgot.password');
+Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('frontend.forgot.password.index');
+Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->name('frontend.forgot.password');
 
-Route::get('/reset-password/{token}', 'getResetPassword')->name('frontend.password.reset.index');
- Route::post('/reset-password', 'postResetPassword')->name('frontend.password.reset');
+// Route::get('/forgot-password', 'getForgotPassword')->name('frontend.forgot.password.index');
+// Route::post('/forgot-password', 'postForgotPassword')->name('frontend.forgot.password');
+
+
+Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('frontend.password.reset.index');
+Route::post('/reset-password', [ResetPasswordController::class, 'store'])->middleware('throttle:password-reset')->name('frontend.password.reset');
+
+// Route::get('/reset-password/{token}', 'getResetPassword')->name('frontend.password.reset.index');
+//  Route::post('/reset-password', 'postResetPassword')->name('frontend.password.reset');
  
 });
 
@@ -54,7 +62,6 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     
     { return response()->json(['status' => 'active']); })->name('keep.active');
 
-    // Route::post('/logout', [FrontendAuthController::class, 'postLogout'])->name('logout');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     
     Route::get('/home', [HomeController::class, 'index'])->name('home');
