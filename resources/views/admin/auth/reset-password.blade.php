@@ -54,7 +54,7 @@
         </div>
  </form>
 
-    <div id="updateMessage" class="mt-3 text-center" style="display: none;"></div>
+    <div id="updateMessage" class="mt-3 text-center"></div>
 </div>
 
 </div>

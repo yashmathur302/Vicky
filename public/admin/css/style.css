@@ -266,3 +266,23 @@ input[type="password"]::-ms-clear {
   .card-tools { flex-wrap: wrap; }
   .footer .container-fluid { flex-direction: column; gap: 10px; }
 }
+/* ===== Moved from inline styles in admin views ===== */
+
+/* Auth: message boxes start hidden (auth.js shows them with slideDown) */
+#loginMessage, #resetMessage, #updateMessage { display: none; }
+
+/* Clickable input-group icons */
+#togglePassword, .calendar-icon, .clock-icon { cursor: pointer; }
+
+/* Dashboard chart */
+.chart-container { min-height: 375px; }
+
+/* Upload progress bar (JS updates the width) */
+.upload-progress { height: 20px; border-radius: 5px; background-color: #e9ecef; }
+.upload-progress-bar { width: 0%; }
+
+/* User account status badge */
+.status-badge { font-size: 13px; }
+
+/* Image viewer modals */
+.viewer-image { max-height: 70vh; object-fit: contain; }

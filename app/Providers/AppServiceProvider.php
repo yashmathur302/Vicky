@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use App\Models\SecuritySetting;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -54,6 +55,17 @@ class AppServiceProvider extends ServiceProvider
                     'locked_seconds' => (int) $headers['Retry-After'],
                 ], 429, $headers);
             });
+        });
+
+        // Per-IP limit on admin login, so unknown usernames can't be tried endlessly.
+        // The limit comes from security_settings; locked_seconds is what the login page's countdown reads.
+        RateLimiter::for('admin-login', function (Request $request) {
+            return Limit::perMinute(SecuritySetting::valueOf('admin_login_ip_per_minute', 10))
+                ->by($request->ip())
+                ->response(fn (Request $request, array $headers) => response()->json([
+                    'message' => 'Too many login attempts.',
+                    'locked_seconds' => (int) $headers['Retry-After'],
+                ], 429, $headers));
         });
     }
 }

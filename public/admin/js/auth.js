@@ -1,4 +1,38 @@
+const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 4000,
+    timerProgressBar: true,
+    didOpen: (toast) => {
+        toast.onmouseenter = Swal.stopTimer;
+        toast.onmouseleave = Swal.resumeTimer;
+    }
+});
+
+// Session flash messages
+let flashMessages = $('#flash-messages');
+if (flashMessages.data('success')) {
+    Toast.fire({ icon: 'success', title: flashMessages.data('success') });
+}
+if (flashMessages.data('error')) {
+    Toast.fire({ icon: 'error', title: flashMessages.data('error') });
+}
+
 $(document).ready(function() {
+
+    // Show / hide password
+    $(document).on('click', '.toggle-password, #togglePassword', function() {
+        let input = $(this).closest('.input-group').find('input');
+        let icon = $(this).find('i');
+        if (input.attr('type') === 'password') {
+            input.attr('type', 'text');
+            icon.removeClass('fa-eye').addClass('fa-eye-slash');
+        } else {
+            input.attr('type', 'password');
+            icon.removeClass('fa-eye-slash').addClass('fa-eye');
+        }
+    });
 
     // ==========================================
     // HELPER FUNCTION: Time Formatter

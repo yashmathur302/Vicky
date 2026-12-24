@@ -118,7 +118,7 @@
         </div>
       </div>
       <div class="card-body">
-        <div class="chart-container" style="min-height: 375px">
+        <div class="chart-container">
           <canvas id="statisticsChart"></canvas>
         </div>
         <div id="myChartLegend"></div>

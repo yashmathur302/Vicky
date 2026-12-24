@@ -73,10 +73,10 @@
 
                             <div class="upload-progress-container d-none mt-2">
 
-                                <div class="progress" style="height: 20px; border-radius: 5px; background-color: #e9ecef;">
+                                <div class="progress upload-progress">
 
                                     <div class="progress-bar progress-bar-striped progress-bar-animated bg-success upload-progress-bar fw-bold"
-                                        role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0"
+                                        role="progressbar" aria-valuenow="0" aria-valuemin="0"
                                         aria-valuemax="100">0%</div>
 
                                 </div>
@@ -184,10 +184,10 @@
 
                             <div class="upload-progress-container d-none mt-2">
 
-                                <div class="progress" style="height: 20px; border-radius: 5px; background-color: #e9ecef;">
+                                <div class="progress upload-progress">
 
                                     <div class="progress-bar progress-bar-striped progress-bar-animated bg-success upload-progress-bar fw-bold"
-                                        role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0"
+                                        role="progressbar" aria-valuenow="0" aria-valuemin="0"
                                         aria-valuemax="100">0%</div>
 
                                 </div>
@@ -304,9 +304,9 @@
                                 <div class="fw-bold me-3">Account Status</div>
                                 <div id="live-account-status">
                                     @if($user->account_status == 'active')
-                                        <span class="badge bg-success px-3 py-2" style="font-size: 13px;">ACTIVE</span>
+                                        <span class="badge bg-success px-3 py-2 status-badge">ACTIVE</span>
                                     @else
-                                        <span class="badge bg-secondary px-3 py-2" style="font-size: 13px;">INACTIVE</span>
+                                        <span class="badge bg-secondary px-3 py-2 status-badge">INACTIVE</span>
                                     @endif
                                 </div>
                             </div>
@@ -331,7 +331,7 @@
                                         <input type="text" class="form-control global-datepicker" id="dob" name="dob" placeholder="DD/MM/YYYY"
                                         value="{{ !empty($user->userInfo?->dob) ? \Carbon\Carbon::parse($user->userInfo->dob)->format('d/m/Y') : '' }}"
                                          data-start-date="01/01/1950" data-end-date="-12y" autocomplete="off">
-                                        <span class="input-group-text calendar-icon" style="cursor: pointer;">
+                                        <span class="input-group-text calendar-icon">
                                             <i class="fas fa-calendar-alt"></i>
                                         </span>
                                     </div>
@@ -542,8 +542,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body text-center p-4">
-                    <img src="" id="viewerImage" class="img-fluid rounded shadow-sm" alt="View Image"
-                    style="max-height: 70vh; object-fit: contain;">
+                    <img src="" id="viewerImage" class="img-fluid rounded shadow-sm viewer-image" alt="View Image">
                 </div>
             </div>
         </div>

@@ -78,8 +78,8 @@
                 <a class="dropdown-item" href="#">My Profile</a>
                 <div class="dropdown-divider"></div>
                 {{-- <a class="dropdown-item" href="{{ route('admin.logout') }}">Logout</a> --}}
-                <a class="dropdown-item" href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">Logout</a>
-                <form id="logout-form" action="{{ route('admin.logout') }}" method="POST" style="display: none;">
+                <a class="dropdown-item" href="#" id="logoutLink">Logout</a>
+                <form id="logout-form" action="{{ route('admin.logout') }}" method="POST" class="d-none">
                     @csrf
                 </form>
               </li>

@@ -31,7 +31,7 @@
                 <div class="input-group">
                     <span class="input-group-text"><i class="fas fa-lock"></i></span>
                      <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
-                    <span class="input-group-text" id="togglePassword" style="cursor: pointer;">
+                    <span class="input-group-text" id="togglePassword">
                         <i class="fas fa-eye"></i>
                     </span>
                 </div>
@@ -48,7 +48,7 @@
 
         </form>
 
-        <div id="loginMessage" class="mt-3 text-center" style="display: none;"></div>
+        <div id="loginMessage" class="mt-3 text-center"></div>
 
     </div>
 </div>

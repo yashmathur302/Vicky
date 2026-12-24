@@ -1,134 +1,32 @@
 <!DOCTYPE html>
-
 <html lang="en">
-
 <head>
-
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-
     <title>@yield('title', 'Admin Login') - {{ config('app.name', 'Admin') }}</title>
-
     <meta content="width=device-width, initial-scale=1.0, shrink-to-fit=no" name="viewport" />
-
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
     <link rel="icon" href="{{ asset('admin/img/logo.svg') }}" type="image/x-icon" />
 
-    
-
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
-
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-
-
     <link rel="stylesheet" href="{{ asset('admin/css/style.css') }}" />
-
-
-
 </head>
-
 <body>
+    <div id="flash-messages" class="d-none"
+         data-success="{{ session('success') }}"
+         data-error="{{ session('error') }}"></div>
 
     <div class="auth-wrapper">
-
         @yield('content')
-
     </div>
 
-
-
     <!-- Core JS -->
-
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    
-
-    <script>
-
-          const Toast = Swal.mixin({
-
-            toast: true,
-
-            position: 'top-end',
-
-            showConfirmButton: false,
-
-            timer: 4000,
-
-            timerProgressBar: true,
-
-            didOpen: (toast) => {
-
-                toast.onmouseenter = Swal.stopTimer;
-
-                toast.onmouseleave = Swal.resumeTimer;
-
-            }
-
-        });
-
-
-
-         @if(session('success'))
-
-            Toast.fire({ icon: 'success', title: "{{ session('success') }}" });
-
-        @endif
-
-        
-
-        @if(session('error'))
-
-            Toast.fire({ icon: 'error', title: "{{ session('error') }}" });
-
-        @endif
-
-
-
-
-
-        $(document).ready(function() {
-
-             $(document).on('click', '.toggle-password, #togglePassword', function() {
-
-                let input = $(this).closest('.input-group').find('input');
-
-                let icon = $(this).find('i');
-
-                if (input.attr('type') === 'password') {
-
-                    input.attr('type', 'text');
-
-                    icon.removeClass('fa-eye').addClass('fa-eye-slash');
-
-                } else {
-
-                    input.attr('type', 'password');
-
-                    icon.removeClass('fa-eye-slash').addClass('fa-eye');
-
-                }
-
-            });
-
-        });
-
-    </script>
-
-
-
-    {{-- <script src="{{ asset('admin/js/auth.js') }}?v={{ time() }}"></script> --}}
     <script src="{{ asset('admin/js/auth.js') }}"></script>
 
-
-
-
-
     @stack('scripts')
-
 </body>
-
 </html>

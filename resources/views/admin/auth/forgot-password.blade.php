@@ -39,7 +39,7 @@
             </div>
         </form>
         {{--messages displaying --}}
-        <div id="resetMessage" class="mt-3 text-center" style="display: none;"></div>
+        <div id="resetMessage" class="mt-3 text-center"></div>
 
     </div>
 </div>

@@ -122,9 +122,9 @@
                                 <input type="hidden" name="remove_cover_image" id="remove_cover_image" value="0">
 
                                 <div class="upload-progress-container d-none mt-2">
-                                    <div class="progress" style="height: 20px; border-radius: 5px; background-color: #e9ecef;">
+                                    <div class="progress upload-progress">
                                         <div class="progress-bar progress-bar-striped progress-bar-animated bg-success upload-progress-bar fw-bold"
-                                             role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"> 0%
+                                             role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"> 0%
                                         </div>
                                     </div>
                                     <div  class="text-center small fw-bold text-muted mt-1 upload-status-text">Starting upload...</div>
@@ -143,7 +143,7 @@
                                             value="{{ old('start_date', $event->start_at ? $event->start_at->format('d/m/Y') : '') }}" data-start-date="0d" autocomplete="off"
                                               aria-label="Start Date" required>
 
-                                            <span class="input-group-text calendar-icon" style="cursor: pointer;">
+                                            <span class="input-group-text calendar-icon">
                                                 <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                                             </span>
                                         </div>
@@ -155,7 +155,7 @@
                                         <div class="input-group">
                                             <input  type="text" class="form-control custom-timepicker" name="start_time" placeholder="HH:MM" value="{{ old('start_time', $event->start_at ? $event->start_at->format('H:i') : '') }}"
                                             autocomplete="off" aria-label="Start Time"  required>
-                                            <span class="input-group-text clock-icon" style="cursor: pointer;">
+                                            <span class="input-group-text clock-icon">
                                                 <i class="fas fa-clock" aria-hidden="true"></i>
                                             </span>
                                         </div>
@@ -174,7 +174,7 @@
                                             <input type="text" class="form-control global-datepicker" name="end_date" placeholder="DD/MM/YYYY"
                                              value="{{ old('end_date', $event->end_at ? $event->end_at->format('d/m/Y') : '') }}" data-start-date="0d" autocomplete="off" aria-label="End Date" required>
 
-                                            <span class="input-group-text calendar-icon" style="cursor: pointer;">
+                                            <span class="input-group-text calendar-icon">
                                                 <i class="fas fa-calendar-alt" aria-hidden="true"></i>
                                             </span>
                                         </div>
@@ -186,7 +186,7 @@
                                         <div class="input-group">
                                             <input type="text" class="form-control custom-timepicker" name="end_time" placeholder="HH:MM"
                                              value="{{ old('end_time', $event->end_at ? $event->end_at->format('H:i') : '') }}" autocomplete="off" aria-label="End Time" required>
-                                            <span class="input-group-text clock-icon" style="cursor: pointer;">
+                                            <span class="input-group-text clock-icon">
                                                 <i class="fas fa-clock" aria-hidden="true"></i>
                                             </span>
                                         </div>
