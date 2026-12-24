@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Auth;
+namespace App\Services\Frontend\Auth;
 
 use App\Models\User;
 use App\Repositories\UserRepository;
@@ -58,6 +58,12 @@ class LoginService
         Cache::forget($hardLockKey);
 
         return $user;
+    }
+
+    // Seconds left on the login lock, 0 when the account isn't locked
+    public function lockedSeconds(User $user): int
+    {
+        return $this->remainingLockSeconds('frontend-hard-lock|' . $user->id);
     }
 
     // Same limit the reminder service uses (config/verification.php)

@@ -1,6 +1,7 @@
 <?php
 
-namespace App\Http\Requests;
+// namespace App\Http\Requests;
+namespace App\Http\Requests\Frontend\Auth;
 
 
 use Illuminate\Foundation\Http\FormRequest;

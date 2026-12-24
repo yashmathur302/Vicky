@@ -10,7 +10,7 @@ use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\Auth\ForgotPasswordController;
 use App\Http\Controllers\Admin\Auth\ResetPasswordController;
 use App\Http\Middleware\CheckAdminStatus;
-use App\Services\VerificationReminderService;
+use App\Services\Frontend\Auth\VerificationReminderService;
 
 //redirects
 Route::redirect('/', '/login');

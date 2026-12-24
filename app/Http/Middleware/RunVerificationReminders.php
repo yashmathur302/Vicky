@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Services\VerificationReminderService;
+use App\Services\Frontend\Auth\VerificationReminderService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;

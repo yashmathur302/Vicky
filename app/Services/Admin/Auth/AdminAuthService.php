@@ -18,11 +18,13 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use App\Services\EmailService;
 
 class AdminAuthService
 {
     public function __construct(
         private UserRepository $users,
+        private EmailService $emailService,
         private PasswordResetRepository $passwordResets,
     ) {
     }
@@ -104,6 +106,14 @@ class AdminAuthService
             SmartLog::throttledError('Admin Lockout Mail Failed to send: ' . $e->getMessage(), ['user_id' => $user->id], 60);
         }
 
+        $this->emailService->sendAccountLockedEmail($user, $lockDuration, route('admin.forgot.password.index'));
+        // try {
+        //     // Admins get no "report" link in the lock email
+        //     Mail::to($user->email)->send(new FrontendAccountLockedMail($user, $lockDuration, route('admin.forgot.password.index'), null));
+        // } catch (\Exception $e) {
+        //     Log::error('Admin Lockout Mail Failed to send: ' . $e->getMessage(), ['user_id' => $user->id]);
+        // }
+
         // Fresh attempts once the lock ends
         RateLimiter::clear($attemptKey);
 
@@ -138,12 +148,12 @@ class AdminAuthService
 
         $token = Str::random(64);
         $this->passwordResets->save($email, Hash::make($token));
-
-        try {
-            Mail::to($email)->send(new AdminPasswordResetMail($token, $email, $user->name));
-        } catch (\Throwable $e) {
-            SmartLog::throttledError('Mail Sending Failed: ' . $e->getMessage(), [], 60);
-        }
+        $this->emailService->sendAdminPasswordResetLink($user, $token, $email);
+        // try {
+        //     Mail::to($email)->send(new AdminPasswordResetMail($token, $email, $user->name));
+        // } catch (\Throwable $e) {
+        //     SmartLog::throttledError('Mail Sending Failed: ' . $e->getMessage(), [], 60);
+        // }
     }
 
     /*
@@ -201,11 +211,12 @@ class AdminAuthService
 
             $user->save();
 
-            try {
-                Mail::to($user->email)->send(new PasswordResetSuccessMail($user));
-            } catch (\Throwable $e) {
-                SmartLog::throttledError('Admin Password Reset Confirmation Mail Failed: ' . $e->getMessage(), [], 60);
-            }
+            $this->emailService->sendPasswordResetSuccessEmail($user);
+            // try {
+            //     Mail::to($user->email)->send(new PasswordResetSuccessMail($user));
+            // } catch (\Throwable $e) {
+            //     SmartLog::throttledError('Admin Password Reset Confirmation Mail Failed: ' . $e->getMessage(), [], 60);
+            // }
 
             $this->clearLockout($user);
         }

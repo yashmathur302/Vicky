@@ -39,6 +39,12 @@ class UserRepository
 
         return $query->where('username', $loginId)->first();
     }
+    
+    // Frontend accounts only
+    public function findUserByEmail(string $email): ?User
+    {
+        return User::where('user_role', 'user')->where('email_hash', blind_hash($email))->first();
+    }
 
 
     public function save(User $user): User
