@@ -19,7 +19,7 @@ class LoginController extends Controller
 
     public function create()
     {
-        // asks the browser for its full version and OS, LoginTrackingService reads these
+        // asks the browser for its full version and OS, for LoginTrackingService
         return response()->view('frontend.auth.login')
             ->header('Accept-CH', 'Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform-Version');
     }

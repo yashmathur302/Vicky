@@ -14,10 +14,9 @@ use Illuminate\Validation\ValidationException;
 class LoginService
 {
     private const MAX_ATTEMPTS = 5;
-    private const ATTEMPT_WINDOW_TIME = 600;  // 10 minutes
-    private const LOCK_LEVEL_TIME = 1200;     // 20 minutes
+    private const ATTEMPT_WINDOW_TIME = 600; // 10m
+    private const LOCK_LEVEL_TIME = 1200;
 
-    // lock level => lock time in seconds, every new lock in the window is longer
     private const LOCK_DURATIONS = [1 => 60, 2 => 120, 3 => 180, 4 => 240, 5 => 300];
 
     public function __construct(

@@ -45,11 +45,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         
-        // Named limiters keep a separate counter per route, a plain throttle:5,1 would share one counter per IP
-        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip())->response(function (Request $request, array $headers) {
+            return Limit::perMinute(10)->by($request->ip())->response(function (Request $request, array $headers) {
                 return response()->json([
                     'message' => 'Too many login attempts.',
                     'locked_seconds' => (int) $headers['Retry-After'],
