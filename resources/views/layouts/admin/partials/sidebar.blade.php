@@ -12,9 +12,7 @@
 
       <div class="nav-toggle">
 
-        <!-- Single optimized button for both toggle and mobile view -->
-
-        <button type="button" class="btn btn-toggle toggle-sidebar" id="mainSidebarToggle" aria-label="Toggle sidebar">
+       <button type="button" class="btn btn-toggle toggle-sidebar" id="mainSidebarToggle" aria-label="Toggle sidebar">
 
           <i class="icon-menu-right"></i>
 
@@ -42,9 +40,7 @@
 
         
 
-        <!-- Dashboard -->
-
-        <li class="nav-item {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+          <li class="nav-item {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
 
           <a href="{{ route('admin.dashboard') }}">
 
@@ -70,11 +66,7 @@
 
         </li>
 
-
-
-        <!-- Users -->
-
-        <li class="nav-item {{ request()->routeIs('admin.users.list') ? 'active' : '' }}">
+  <li class="nav-item {{ request()->routeIs('admin.users.list') ? 'active' : '' }}">
 
           <a href="{{ route('admin.users.list') }}">
 
@@ -86,8 +78,7 @@
 
         </li>
 
-        <!-- Banned Users -->
-        <li class="nav-item {{ request()->routeIs('admin.users.banned_user') ? 'active' : '' }}">
+         <li class="nav-item {{ request()->routeIs('admin.users.banned_user') ? 'active' : '' }}">
 
           <a href="{{ route('admin.users.banned_user') }}">
 
@@ -98,8 +89,6 @@
           </a>
 
         </li>
-
-        <!-- EVents Module (Dropdown) -->
 
         <li class="nav-item {{ request()->routeIs('admin.events.*') ? 'active submenu' : '' }}">
 
@@ -141,8 +130,6 @@
 
 
 
-        <!-- Users -->
-
         <li class="nav-item {{ request()->routeIs('admin.categories.list') ? 'active' : '' }}">
 
           <a href="{{ route('admin.categories.list') }}">
@@ -155,9 +142,6 @@
 
         </li>
 
-
-
-        <!-- Groups -->
 
         <li class="nav-item {{ request()->routeIs('admin.groups.*') ? 'active' : '' }}">
 
@@ -172,9 +156,6 @@
         </li>
 
 
-
-        <!-- Pages -->
-
         <li class="nav-item {{ request()->routeIs('admin.pages.*') ? 'active' : '' }}">
 
           <a href="#">
@@ -186,8 +167,6 @@
           </a>
 
         </li>
-
-        <!-- Blogs -->
 
         <li class="nav-item {{ request()->routeIs('admin.blogs.*') ? 'active' : '' }}">
 
@@ -217,8 +196,6 @@
 
 
 
-        <!-- Notifications -->
-
         <li class="nav-item {{ request()->routeIs('admin.notifications.*') ? 'active' : '' }}">
 
           <a href="#">
@@ -232,9 +209,6 @@
         </li>
 
 
-
-        <!-- Reports -->
-
         <li class="nav-item {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">
 
           <a href="#">
@@ -247,7 +221,6 @@
 
         </li>
 
-        <!-- Settings (Dropdown) -->
 
         <li class="nav-item {{ request()->routeIs('admin.settings.*') ? 'active submenu' : '' }}">
 

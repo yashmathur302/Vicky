@@ -8,18 +8,21 @@ use App\Http\Controllers\Frontend\HomeController;
 
 use App\Http\Controllers\Frontend\PostController;
 use App\Http\Controllers\Frontend\CommentController;
+use App\Http\Controllers\Frontend\Auth\RegisterController;
+use App\Http\Controllers\Frontend\Auth\LoginController;
 
 
 // Guest routes
 Route::middleware('guest:web')->controller(FrontendAuthController::class)->group(function ()
 {
+Route::get('/login', [LoginController::class, 'create'])->name('login');
+Route::post('/login-submit', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.submit');
 
-Route::get('/login', 'getLogin')->name('login');
-Route::post ('/login-submit', 'postLogin')->name('login.submit');
+// Route::get('/login', 'getLogin')->name('login');
+// Route::post ('/login-submit', 'postLogin')->name('login.submit');
 
-Route::get('/register', 'getRegister')->name('register');
- Route::post('/register-submit', 'postRegister')->middleware('throttle:5,1')->name('register.submit');
-//  Route::post('/register-submit', 'postRegister')->name('register.submit');
+Route::get('/register', [RegisterController::class, 'create'])->name('register');
+Route::post('/register-submit', [RegisterController::class, 'store'])->middleware('throttle:register')->name('register.submit');
 
 Route::get('/forgot-password', 'getForgotPassword')->name('frontend.forgot.password.index');
 Route::post('/forgot-password', 'postForgotPassword')->name('frontend.forgot.password');
@@ -51,7 +54,8 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     
     { return response()->json(['status' => 'active']); })->name('keep.active');
 
-    Route::post('/logout', [FrontendAuthController::class, 'postLogout'])->name('logout');
+    // Route::post('/logout', [FrontendAuthController::class, 'postLogout'])->name('logout');
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     
