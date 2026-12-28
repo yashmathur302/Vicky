@@ -33,12 +33,12 @@ class PostComment extends Model
      */
     const UPDATED_AT = null;
 
-    // protected function casts(): array
-    // {
-    //     return [
-    //         'is_edited' => 'boolean',
-    //     ];
-    // }
+    protected function casts(): array
+    {
+        return [
+            'edited_at' => 'datetime',
+        ];
+    }
 
     /*
     |--------------------------------------------------------------------------

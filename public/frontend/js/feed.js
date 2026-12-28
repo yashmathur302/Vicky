@@ -29,7 +29,7 @@ function initFeed() {
         var commentReactionLongPressTimer = null;
         var commentReactionLongPressToggle = null;
         var commentReactionTouchStart = null;
-        var commentsBatchSize = 5;
+        var commentsBatchSize = 10;
         var repliesBatchSize = 5;
 
         function setMessage(text, withRetry) {
@@ -262,7 +262,10 @@ function initFeed() {
                         author: reply.author,
                         avatar: reply.avatar,
                         time: reply.time,
+                        time_iso: reply.time_iso,
+                        is_edited: reply.is_edited,
                         is_owner: reply.is_owner,
+                        can_delete: reply.can_delete,
                         reaction_counts: reply.reaction_counts,
                         user_reaction: reply.user_reaction,
                         replies: []
@@ -309,7 +312,23 @@ function initFeed() {
 
             var time = document.createElement('small');
             time.className = 'feed-post-comment-time';
-            time.textContent = comment.time;
+            if (comment.time_iso) {
+                // updated every minute by live-time.js
+                var liveTime = document.createElement('time');
+                liveTime.setAttribute('datetime', comment.time_iso);
+                liveTime.setAttribute('data-live-time', 'ago');
+                liveTime.textContent = comment.time;
+                time.appendChild(liveTime);
+            } else {
+                time.textContent = comment.time;
+            }
+            if (comment.is_edited) {
+                var editedTag = document.createElement('span');
+                editedTag.className = 'feed-post-comment-edited-tag';
+                editedTag.title = 'This comment has been edited';
+                editedTag.textContent = ' \u00B7 Edited';
+                time.appendChild(editedTag);
+            }
             content.appendChild(time);
 
             var actions = document.createElement('div');
@@ -431,6 +450,13 @@ function initFeed() {
                 deleteMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-delete';
                 deleteMenuItem.dataset.commentMenuItem = '';
             } else {
+                // post owner can delete other users' comments on their post
+                if (comment.can_delete) {
+                    var ownerDeleteItem = addCommentButton(menu, 'Delete', 'data-comment-delete', comment.id);
+                    ownerDeleteItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-delete';
+                    ownerDeleteItem.dataset.commentMenuItem = '';
+                }
+
                 var reportMenuItem = addCommentButton(menu, 'Report', 'data-comment-report', comment.id);
                 reportMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-report';
                 reportMenuItem.dataset.commentMenuItem = '';
@@ -515,6 +541,7 @@ function initFeed() {
             }
 
             replies._visibleReplyCount = end;
+            if (typeof window.refreshLiveTimes === 'function') { window.refreshLiveTimes(replies); }
             if (end < replyData.length) {
                 if (!moreButton) {
                     moreButton = document.createElement('button');
@@ -531,6 +558,14 @@ function initFeed() {
             }
         }
 
+        function commentsPageUrl(post, params) {
+            var url = post.dataset.commentsUrl;
+            var query = Object.keys(params).map(function (key) {
+                return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+            }).join('&');
+            return url + (url.indexOf('?') === -1 ? '?' : '&') + query;
+        }
+
         function appendCommentRange(post, start, end, animate) {
             var list = post.querySelector('[data-comments-list]');
             var comments = post._commentsData || [];
@@ -542,24 +577,45 @@ function initFeed() {
             }
 
             post._visibleMainCommentCount = end;
+            if (typeof window.refreshLiveTimes === 'function') { window.refreshLiveTimes(list); }
             var loadMore = post.querySelector('[data-comments-load-more]');
             var loadMoreWrap = post.querySelector('[data-comments-load-more-wrap]');
-            var hasMore = end < comments.length;
+            var hasMore = !!post._commentsHasMore;
             if (loadMore) { loadMore.hidden = !hasMore; }
             if (loadMoreWrap) { loadMoreWrap.hidden = !hasMore; }
         }
 
+        // "+" button: fetch the next 10 comments from the backend
         function loadMoreComments(post) {
-            if (!post || !post._commentsData) { return; }
+            if (!post || !post._commentsHasMore || post._commentsLoadingMore) { return; }
 
-            var start = post._visibleMainCommentCount || 0;
-            if (start >= post._commentsData.length) { return; }
+            var loadMore = post.querySelector('[data-comments-load-more]');
+            var error = post.querySelector('[data-comment-error]');
+            post._commentsLoadingMore = true;
+            if (loadMore) { loadMore.disabled = true; }
 
-            var end = Math.min(start + commentsBatchSize, post._commentsData.length);
-            appendCommentRange(post, start, end, true);
+            commentRequest(commentsPageUrl(post, { before_id: post._commentsCursor }), 'GET').then(function (data) {
+                var newComments = data.comments || [];
+                var start = (post._commentsData || []).length;
+
+                post._commentsData = (post._commentsData || []).concat(newComments);
+                post._commentsHasMore = !!data.has_more;
+                post._commentsCursor = data.next_cursor;
+                appendCommentRange(post, start, post._commentsData.length, true);
+                setCommentCount(post, data.comments_count);
+            }).catch(function (err) {
+                if (err.message !== 'auth' && error) {
+                    error.textContent = err.message;
+                    error.hidden = false;
+                }
+            }).finally(function () {
+                post._commentsLoadingMore = false;
+                if (loadMore) { loadMore.disabled = false; }
+            });
         }
 
-        function loadComments(post) {
+        // extraCount: room for comments added by other users (used by the poller)
+        function loadComments(post, extraCount) {
             var box = post.querySelector('[data-comments-box]');
             var list = post.querySelector('[data-comments-list]');
             var error = post.querySelector('[data-comment-error]');
@@ -570,14 +626,29 @@ function initFeed() {
             if (activeComposer && activeComposer.post === post && activeComposer.form !== mainForm) {
                 closeComposer(activeComposer.form);
             }
-            return commentRequest(post.dataset.commentsUrl, 'GET').then(function (data) {
-                var visibleCount = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize);
+            // reload as many comments as are already shown (at least 10)
+            var limit = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize) + (extraCount || 0);
+            limit = Math.min(limit, 100);
+
+            // remember which reply threads are open so they stay open after the reload
+            var openThreads = [];
+            list.querySelectorAll('[data-replies-toggle][aria-expanded="true"]').forEach(function (btn) {
+                openThreads.push(btn.getAttribute('data-replies-toggle'));
+            });
+
+            return commentRequest(commentsPageUrl(post, { limit: limit }), 'GET').then(function (data) {
                 var comments = data.comments || [];
-                visibleCount = Math.min(visibleCount, comments.length);
 
                 post._commentsData = comments;
+                post._commentsHasMore = !!data.has_more;
+                post._commentsCursor = data.next_cursor;
                 list.textContent = '';
-                appendCommentRange(post, 0, visibleCount, false);
+                appendCommentRange(post, 0, comments.length, false);
+
+                openThreads.forEach(function (commentId) {
+                    var toggle = list.querySelector('[data-replies-toggle="' + commentId + '"]');
+                    if (toggle) { toggle.click(); }
+                });
 
                 setCommentCount(post, data.comments_count);
                 box.dataset.loaded = '1';
@@ -588,6 +659,88 @@ function initFeed() {
                 }
             });
         }
+
+        // Used by the media preview modal to show comments by default
+        window.loadPostComments = loadComments;
+
+        /* ---------- Poll for comments posted by other users ---------- */
+        var commentCountsUrl = list.dataset.commentCountsUrl;
+        var commentPollMs = 15000;
+        var commentPolling = false;
+
+        // the element that currently holds the post's comments box (feed card or preview modal)
+        function postWithCommentsBox(postId) {
+            var nodes = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
+            for (var i = 0; i < nodes.length; i++) {
+                if (nodes[i].querySelector('[data-comments-box]')) { return nodes[i]; }
+            }
+            return null;
+        }
+
+        function shownCommentCount(post) {
+            var label = post.querySelector('.js-comment-count');
+            return label ? parseInt(label.textContent, 10) || 0 : 0;
+        }
+
+        // skip a reload while the user is typing a reply or editing a comment in this post
+        function isUserBusyInComments(post) {
+            if (post._commentsLoadingMore) { return true; }
+            if (post.querySelector('[data-comment-edit-form]')) { return true; }
+            if (activeComposer && activeComposer.post === post && activeComposer.form !== mainComposer(post)) { return true; }
+            var replyInputs = post.querySelectorAll('[data-comments-list] [data-comment-form] input[name="content"]');
+            for (var i = 0; i < replyInputs.length; i++) {
+                if (replyInputs[i].value.trim() !== '') { return true; }
+            }
+            return false;
+        }
+
+        function pollCommentCounts() {
+            if (!commentCountsUrl || commentPolling || document.hidden) { return; }
+
+            var ids = [];
+            document.querySelectorAll('.feed-post[data-post-id]').forEach(function (node) {
+                var id = node.getAttribute('data-post-id');
+                if (id && ids.indexOf(id) === -1) { ids.push(id); }
+            });
+            if (!ids.length) { return; }
+
+            var query = ids.slice(0, 100).map(function (id) {
+                return 'ids[]=' + encodeURIComponent(id);
+            }).join('&');
+
+            commentPolling = true;
+            commentRequest(commentCountsUrl + '?' + query, 'GET').then(function (data) {
+                var counts = data.counts || {};
+                Object.keys(counts).forEach(function (postId) {
+                    var post = postWithCommentsBox(postId);
+                    if (!post) { return; }
+
+                    var newCount = counts[postId];
+                    var oldCount = shownCommentCount(post);
+                    if (newCount === oldCount) { return; }
+
+                    var box = post.querySelector('[data-comments-box]');
+                    if (box.hidden || box.dataset.loaded !== '1') {
+                        // closed: just update the count, fetch fresh comments when opened
+                        setCommentCount(post, newCount);
+                        box.dataset.loaded = '0';
+                        return;
+                    }
+
+                    if (isUserBusyInComments(post)) { return; } // try again on next poll
+                    loadComments(post, Math.max(0, newCount - oldCount));
+                });
+            }).catch(function () {
+                // ignore network errors, next poll will retry
+            }).finally(function () {
+                commentPolling = false;
+            });
+        }
+
+        setInterval(pollCommentCounts, commentPollMs);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { pollCommentCounts(); }
+        });
 
         function sendReaction(post, commentId, reaction) {
             var url = post.dataset.commentActionUrl.replace('__COMMENT_ID__', commentId);

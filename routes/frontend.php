@@ -81,6 +81,8 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     //  ->middleware(['throttle:1,1']) 
      ->name('verification.send');
 
+    Route::get('/posts/comments/counts', [CommentController::class, 'counts'])
+        ->name('post.comments.counts');
     Route::get('/posts/{postId}/comments', [CommentController::class, 'index'])
         ->name('post.comments.index');
     Route::post('/posts/{postId}/comments', [CommentController::class, 'store'])
