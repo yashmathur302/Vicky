@@ -12,14 +12,58 @@ use Illuminate\Support\Facades\DB;
 
 class CommentController extends Controller
 {
-    public function index($postId)
+    public function index(Request $request, $postId)
     {
         $post = $this->visiblePost($postId);
 
+        // 10 top-level comments per request; "limit" is used when the page reloads what is already shown
+        $limit = min(100, max(10, (int) $request->query('limit', 10)));
+        $beforeId = (int) $request->query('before_id', 0);
+
+        $topComments = PostComment::with('user')
+            ->where('post_id', $post->id)
+            ->whereNull('parent_id')
+            ->whereNull('deleted_at')
+            ->whereHas('user', function ($query) {
+                $query->where('is_banned', false);
+            })
+            ->when($beforeId > 0, function ($query) use ($beforeId) {
+                $query->where('id', '<', $beforeId);
+            })
+            ->orderByDesc('id')
+            ->take($limit + 1)
+            ->get();
+
+        $hasMore = $topComments->count() > $limit;
+        $topComments = $topComments->take($limit);
+
         return response()->json([
-            'comments' => $this->getComments($post->id),
+            'comments' => $this->buildCommentTree($topComments),
             'comments_count' => (int) $post->comments_count,
+            'has_more' => $hasMore,
+            'next_cursor' => $hasMore ? (int) $topComments->last()->id : null,
         ]);
+    }
+
+    // Latest comment counts for the posts on screen (polled by the feed)
+    public function counts(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => 'required|array|max:100',
+            'ids.*' => 'integer',
+        ]);
+
+        $counts = Post::whereIn('id', $data['ids'])
+            ->where(function ($query) {
+                $query->where('privacy', 'public')
+                    ->orWhere('user_id', auth()->id());
+            })
+            ->pluck('comments_count', 'id')
+            ->map(function ($count) {
+                return (int) $count;
+            });
+
+        return response()->json(['counts' => $counts]);
     }
 
     public function store(Request $request, $postId)
@@ -73,25 +117,10 @@ class CommentController extends Controller
         $comment = $this->findComment($commentId);
         $this->visiblePost($comment->post_id);
 
-        $tree = $this->getComments($comment->post_id);
-        $findComment = function ($items) use (&$findComment, $commentId) {
-            foreach ($items as $item) {
-                if ((int) $item['id'] === (int) $commentId) {
-                    return $item;
-                }
+        $comment->load('user');
+        $tree = $this->buildCommentTree(collect([$comment]));
 
-                $found = $findComment($item['replies']);
-                if ($found) {
-                    return $found;
-                }
-            }
-
-            return null;
-        };
-
-        $parent = $findComment($tree);
-
-        return response()->json(['comments' => $parent['replies'] ?? []]);
+        return response()->json(['comments' => $tree[0]['replies'] ?? []]);
     }
 
     public function update(Request $request, $commentId)
@@ -104,8 +133,12 @@ class CommentController extends Controller
         $this->visiblePost($comment->post_id);
         abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
 
-        $comment->content = trim($data['content']);
-        $comment->save();
+        $newContent = trim($data['content']);
+        if ($newContent !== $comment->content) {
+            $comment->content = $newContent;
+            $comment->edited_at = now();
+            $comment->save();
+        }
 
         return response()->json(['message' => 'Comment updated.']);
     }
@@ -114,7 +147,11 @@ class CommentController extends Controller
     {
         $comment = $this->findComment($commentId);
         $post = $this->visiblePost($comment->post_id);
-        abort_unless((int) $comment->user_id === (int) auth()->id(), 403);
+        // comment author or the post owner can delete
+        abort_unless(
+            (int) $comment->user_id === (int) auth()->id() || (int) $post->user_id === (int) auth()->id(),
+            403
+        );
 
         $deletedCount = DB::transaction(function () use ($comment, $post) {
             $lockedPost = Post::whereKey($post->id)->lockForUpdate()->firstOrFail();
@@ -277,19 +314,29 @@ class CommentController extends Controller
         return PostComment::whereNull('deleted_at')->findOrFail($commentId);
     }
 
-    private function getComments($postId)
+    // Builds the reply tree only for the given top-level comments
+    private function buildCommentTree($topComments)
     {
-        $comments = PostComment::with('user')
-            ->where('post_id', $postId)
-            ->whereNull('deleted_at')
-            ->whereHas('user', function ($query) {
-                $query->where('is_banned', false);
-            })
-            ->orderBy('id')
-            ->get();
-
-        if ($comments->isEmpty()) {
+        if ($topComments->isEmpty()) {
             return [];
+        }
+
+        $comments = $topComments->values();
+        $parentIds = $comments->pluck('id')->all();
+
+        // load replies level by level
+        while ($parentIds) {
+            $replies = PostComment::with('user')
+                ->whereIn('parent_id', $parentIds)
+                ->whereNull('deleted_at')
+                ->whereHas('user', function ($query) {
+                    $query->where('is_banned', false);
+                })
+                ->orderBy('id')
+                ->get();
+
+            $comments = $comments->concat($replies);
+            $parentIds = $replies->pluck('id')->all();
         }
 
         $ids = $comments->pluck('id');
@@ -305,18 +352,18 @@ class CommentController extends Controller
             ->where('user_id', auth()->id())
             ->pluck('reaction_type', 'comment_id');
 
-        $children = [];
-        foreach ($comments as $comment) {
-            $parentId = $comment->parent_id ?: 0;
-            $children[$parentId][] = $comment;
+        // root (0) keeps the order of $topComments
+        $children = [0 => $topComments->values()->all()];
+        foreach ($comments->slice($topComments->count()) as $comment) {
+            $children[(int) $comment->parent_id][] = $comment;
         }
 
-        $buildTree = function ($parentId) use (&$buildTree, &$children, $reactionCounts, $myReactions) {
+        // all comments in the tree belong to the same post
+        $isPostOwner = (int) Post::whereKey($topComments->first()->post_id)->value('user_id') === (int) auth()->id();
+
+        $buildTree = function ($parentId) use (&$buildTree, &$children, $reactionCounts, $myReactions, $isPostOwner) {
             $items = [];
             $childComments = $children[$parentId] ?? [];
-            if ($parentId === 0) {
-                $childComments = array_reverse($childComments);
-            }
 
             foreach ($childComments as $comment) {
                 $counts = [];
@@ -330,8 +377,13 @@ class CommentController extends Controller
                     'content' => $comment->content,
                     'author' => $comment->user->name,
                     'avatar' => $comment->user->avatar_url,
-                    'time' => $comment->created_at ? $comment->created_at->diffForHumans() : '',
+                    'time' => $comment->created_at
+                        ? ($comment->created_at->diffInSeconds(now()) < 60 ? 'few seconds ago' : $comment->created_at->diffForHumans())
+                        : '',
+                    'time_iso' => $comment->created_at ? $comment->created_at->toIso8601String() : null,
+                    'is_edited' => $comment->edited_at !== null,
                     'is_owner' => (int) $comment->user_id === (int) auth()->id(),
+                    'can_delete' => $isPostOwner || (int) $comment->user_id === (int) auth()->id(),
                     'reaction_counts' => $counts,
                     'user_reaction' => $myReactions->get($comment->id),
                     'replies' => $buildTree((int) $comment->id),

@@ -89,8 +89,17 @@ function initMediaModal() {
             mediaStage.innerHTML = '';
         }
 
+        // comments paging state lives on the post element, so move it with the comments box
+        var commentStateKeys = ['_commentsData', '_commentsHasMore', '_commentsCursor', '_visibleMainCommentCount'];
+        function copyCommentState(from, to) {
+            commentStateKeys.forEach(function (key) {
+                to[key] = from[key];
+            });
+        }
+
         function restoreOriginalPost() {
             if (originalPostNode) {
+                copyCommentState(mediaDetails, originalPostNode);
                 var head = mediaDetails.querySelector('.feed-post-header');
                 var body = mediaDetails.querySelector('.feed-post-body');
                 var stats = mediaDetails.querySelector('.feed-post-stats');
@@ -160,6 +169,16 @@ function initMediaModal() {
                         mediaDetails.setAttribute(attr, postNode.getAttribute(attr));
                     }
                 });
+
+                copyCommentState(postNode, mediaDetails);
+
+                // Show existing comments by default in preview
+                if (comments) {
+                    comments.hidden = false;
+                    if (comments.dataset.loaded !== '1' && typeof window.loadPostComments === 'function') {
+                        window.loadPostComments(mediaDetails);
+                    }
+                }
             } else {
                 stopStageVideo();
             }

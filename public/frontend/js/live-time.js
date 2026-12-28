@@ -26,6 +26,33 @@ function initLiveTimestamps() {
             return { text: label, nextMs: null };
         }
 
+        // Long format used by comments: "few seconds ago", "5 minutes ago", "2 hours ago"...
+        function formatAgo(date, nowMs) {
+            var diffSec = Math.max(0, Math.floor((nowMs - date.getTime()) / 1000));
+            var units = [
+                { name: 'year', sec: 31536000 },
+                { name: 'month', sec: 2592000 },
+                { name: 'week', sec: 604800 },
+                { name: 'day', sec: 86400 },
+                { name: 'hour', sec: 3600 },
+                { name: 'minute', sec: 60 }
+            ];
+
+            if (diffSec < 60) {
+                return { text: 'few seconds ago', nextMs: (60 - diffSec) * 1000 };
+            }
+
+            for (var i = 0; i < units.length; i++) {
+                if (diffSec >= units[i].sec) {
+                    var value = Math.floor(diffSec / units[i].sec);
+                    return {
+                        text: value + ' ' + units[i].name + (value === 1 ? '' : 's') + ' ago',
+                        nextMs: (units[i].sec - (diffSec % units[i].sec)) * 1000
+                    };
+                }
+            }
+        }
+
         function formatFullLocal(date) {
             try {
                 return date.toLocaleString(undefined, {
@@ -54,7 +81,9 @@ function initLiveTimestamps() {
                 if (isNaN(ts)) { return; }
 
                 var date = new Date(ts);
-                var result = formatRelative(date, nowMs);
+                var result = el.getAttribute('data-live-time') === 'ago'
+                    ? formatAgo(date, nowMs)
+                    : formatRelative(date, nowMs);
 
                 if (el.textContent !== result.text) {
                     el.textContent = result.text;
