@@ -242,7 +242,8 @@ catch (\Exception $e) {
         $result = DB::transaction(function () use ($postId, $userId, $reaction) 
         {
             $post = Post::where('id', $postId)->lockForUpdate()->firstOrFail();
-            if ($post->privacy === 'private' && (int) $post->user_id !== (int) $userId) { return null; }  
+            if ($post->privacy !== 'public' && (int) $post->user_id !== (int) $userId) { return null; }
+            // if ($post->privacy === 'private' && (int) $post->user_id !== (int) $userId) { return null; }  
     
             $existing = PostLike::where('post_id', $post->id)
               ->where('user_id', $userId)
@@ -314,7 +315,8 @@ catch (\Exception $e) {
     $userId = auth()->id();
     $post = Post::findOrFail($id);
     
-    if ($post->privacy === 'private' && (int) $post->user_id !== (int) $userId) {
+    // if ($post->privacy === 'private' && (int) $post->user_id !== (int) $userId) {
+    if ($post->privacy !== 'public' && (int) $post->user_id !== (int) $userId) {
         return response()->json(['message' => 'Unauthorized access.'], 403);
     }
     

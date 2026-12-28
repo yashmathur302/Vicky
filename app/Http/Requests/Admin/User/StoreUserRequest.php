@@ -17,7 +17,7 @@ class StoreUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', "regex:/^(?=.*\\pL)[\\pL\\pM\\pN\\x{200C}\\x{200D} .'’-]+$/u"],
             'username' => ['required', 'string', 'min:3', 'max:20', 'regex:/^[a-zA-Z0-9_]+$/', Rule::unique('users')->whereNull('deleted_at')],
             'email' => [
                 'required', 'string', 'max:255', 'email:rfc,strict',
@@ -36,6 +36,7 @@ class StoreUserRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'name.regex' => 'The name may only contain letters, numbers with letters, spaces, dots, apostrophes and hyphens.',
             'password.regex' => 'The password must not contain any spaces.',
         ];
     }

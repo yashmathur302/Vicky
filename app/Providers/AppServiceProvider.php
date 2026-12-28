@@ -14,12 +14,11 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Models\SecuritySetting;
+use Illuminate\Mail\Markdown;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
+    //Register any application services
     public function register(): void
     {
         //
@@ -32,6 +31,19 @@ class AppServiceProvider extends ServiceProvider
     {
         View::composer('layouts.frontend.partials.navbar', NavbarComposer::class);
         View::composer('frontend.partials.sidebar-left', SidebarLeftComposer::class);
+        Markdown::withSecuredEncoding();
+        View::composer('emails.*', function ($view) {
+            $safe = fn ($name) => preg_replace('~[.:/@]~', "\u{200C}$0\u{200C}", (string) $name);
+            $data = $view->getData();
+
+            if (isset($data['user'])) {
+                $view->with('user', (clone $data['user'])->forceFill(['name' => $safe($data['user']->name)]));
+            }
+
+            if (isset($data['name'])) {
+                $view->with('name', $safe($data['name']));
+            }
+        });
         
         if (config('app.env') === 'production' || str_contains(config('app.url'), 'https://')) {
             URL::forceScheme('https');

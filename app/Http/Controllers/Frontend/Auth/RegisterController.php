@@ -35,10 +35,11 @@ class RegisterController extends Controller
         $request->session()->regenerate();
 
         $this->loginTracking->record($request, $user);
-        $this->emailService->sendVerificationEmail($user);
+        $mailSent = $this->emailService->sendVerificationEmail($user);
+        // $this->emailService->sendVerificationEmail($user);
 
         return response()->json([
-            'message' => 'Registration successful! Please check your email to verify your account.',
+            'message' => $mailSent ? 'Registration successful! Please check your email to verify your account.' : 'Registration successful, but the email could not be sent. Please resend it from your account.',
             'redirect' => route('home'),
         ]);
     }
