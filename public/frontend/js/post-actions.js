@@ -404,8 +404,9 @@ function initInlineEdit() {
                     showCancel: false, 
                     confirmColor: '#dc3545'
                 }, function () {
-                    // 1. OPTIMISTIC UI UPDATE: Feed aur Modal dono me se ek sath gayab karo
-                    var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
+                    // Feed aur Modal dono me se ek sath gayab karo
+                    var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]:not(#feedMediaDetails)');
+                    // var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
                     // var allInstances = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
                     
                     // Fade-out comes from .feed-post.is-removing in style.css.

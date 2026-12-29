@@ -252,17 +252,25 @@ $(document).ready(function() {
                                 loginHistoryContainer.html(targetContainer.innerHTML);
                             }
 
+                            // Live stats, add an id here to keep it updated
+                            ['#last-login-text', '#live-account-status', '#posts-count'].forEach(function(id) {
+                                let fresh = doc.querySelector(id);
+                                if (fresh) {
+                                    $(id).html(fresh.innerHTML);
+                                }
+                            });
+
                             // Update Last Login Text
-                            let newLastLogin = doc.querySelector('#last-login-text');
-                            if (newLastLogin) {
-                                $('#last-login-text').html(newLastLogin.innerHTML);
-                            }
+                            // let newLastLogin = doc.querySelector('#last-login-text');
+                            // if (newLastLogin) {
+                            //     $('#last-login-text').html(newLastLogin.innerHTML);
+                            // }
 
                             // Live Update Account Status Badge!
-                            let newStatusBadge = doc.querySelector('#live-account-status');
-                            if (newStatusBadge) {
-                                $('#live-account-status').html(newStatusBadge.innerHTML);
-                            }
+                            // let newStatusBadge = doc.querySelector('#live-account-status');
+                            // if (newStatusBadge) {
+                            //     $('#live-account-status').html(newStatusBadge.innerHTML);
+                            // }
                         },
                         complete: function() {
                             isPolling = false; 

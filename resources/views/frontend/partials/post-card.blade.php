@@ -1,4 +1,4 @@
-﻿<article  class="app-card feed-post" id="post-{{ $post['id'] }}" data-post-id="{{ $post['id'] }}"
+﻿<article  class="app-card feed-post" id="post-{{ $post['id'] }}" data-post-id="{{ $post['id'] }}" data-author-id="{{ $post['author_id'] }}"
  data-like-url="{{ route('post.like') }}"
  data-likes-data-url="{{ route('post.likes.data', ['id' => $post['id']]) }}"
  data-comments-url="{{ route('post.comments.index', ['postId' => $post['id']]) }}"

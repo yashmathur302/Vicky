@@ -65,6 +65,7 @@ class UserController extends Controller
         PasswordResetHistory::syncExpiredStatuses(true);
 
         $user = $this->users->findManageable((int) $id);
+        $user->loadCount('posts');
         $loginHistories = $this->users->loginHistory($user->id);
 
         return view('admin.users.update', compact('user', 'loginHistories'));
