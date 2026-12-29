@@ -660,8 +660,15 @@ function initFeed() {
 
             if (error) { error.hidden = true; }
             var mainForm = mainComposer(post);
+            // remember the open reply box (and its text) so it can be reopened after the reload
+            var openReply = null;
             if (activeComposer && activeComposer.post === post && activeComposer.form !== mainForm) {
-                closeComposer(activeComposer.form);
+                var openReplyInput = activeComposer.form.querySelector('[name="content"]');
+                openReply = {
+                    parentId: activeComposer.form.dataset.parentId,
+                    value: openReplyInput ? openReplyInput.value : '',
+                    focused: openReplyInput && document.activeElement === openReplyInput
+                };
             }
             // reload as many comments as are already shown (at least 10)
             var limit = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize) + (extraCount || 0);
@@ -686,6 +693,21 @@ function initFeed() {
                     var toggle = list.querySelector('[data-replies-toggle="' + commentId + '"]');
                     if (toggle) { toggle.click(); }
                 });
+
+                if (openReply) {
+                    activeComposer = null; // the old reply form was removed with the list
+                    var replyForm = list.querySelector('[data-comment-form][data-parent-id="' + openReply.parentId + '"]');
+                    if (replyForm) {
+                        replyForm.hidden = false;
+                        activeComposer = { post: post, form: replyForm };
+                        var replyInput = replyForm.querySelector('[name="content"]');
+                        if (replyInput) {
+                            replyInput.value = openReply.value;
+                            updateCommentComposer(replyInput);
+                            if (openReply.focused) { replyInput.focus(); }
+                        }
+                    }
+                }
 
                 setCommentCount(post, data.comments_count);
                 box.dataset.loaded = '1';
