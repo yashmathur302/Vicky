@@ -59,7 +59,8 @@ $(document).ready(function() {
             modal.find('.dropify-clear').click();
         }
 
-        modal.find('.text-danger').addClass('d-none').text('');
+        // modal.find('.text-danger').addClass('d-none').text('');
+        modal.find('.text-danger').not('label .text-danger').addClass('d-none').text('');
         modal.find('.upload-progress-container').addClass('d-none');
         modal.find('.upload-progress-bar').css('width', '0%').removeClass('bg-info').addClass('bg-success');
 
