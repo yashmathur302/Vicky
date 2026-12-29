@@ -49,15 +49,25 @@ class PasswordResetHistory extends Model
 
             // $cutoff = now()->subSeconds(self::LINK_EXPIRY_SECONDS);
             $linkExpiry = SecuritySetting::valueOf('frontend_reset_link_expiry', self::LINK_EXPIRY_SECONDS);
-            $cutoff = now()->subSeconds($linkExpiry);
+            $adminLinkExpiry = SecuritySetting::valueOf('admin_reset_link_expiry', 120);
 
-            // Overdue pending records ko 'expired' mark karo
+            // Overdue pending records ko 'expired' mark karo (users and admins have their own expiry)
             self::where('status', self::STATUS_PENDING)
-                ->where('created_at', '<=', $cutoff)
+                ->where('created_at', '<=', now()->subSeconds($linkExpiry))
+                ->whereDoesntHave('user', function ($query) {
+                    $query->admins();
+                })
+                ->update(['status' => self::STATUS_EXPIRED]);
+
+            self::where('status', self::STATUS_PENDING)
+                ->where('created_at', '<=', now()->subSeconds($adminLinkExpiry))
+                ->whereHas('user', function ($query) {
+                    $query->admins();
+                })
                 ->update(['status' => self::STATUS_EXPIRED]);
 
             // Dead tokens removal, Admin ke links zyada der chal sakte hain
-            $tokenLifetime = max($linkExpiry, SecuritySetting::valueOf('admin_reset_link_expiry', 120));
+            $tokenLifetime = max($linkExpiry, $adminLinkExpiry);
 
             DB::table('password_reset_tokens')
                 ->where('created_at', '<=', now()->subSeconds($tokenLifetime))

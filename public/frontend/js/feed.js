@@ -208,9 +208,10 @@ function initFeed() {
             if (activeComposer && activeComposer.form === form) { activeComposer = null; }
             if (form) {
                 form.hidden = true;
-                var input = form.querySelector('input[name="content"]');
+                var input = form.querySelector('[name="content"]');
                 if (input) {
                     input.value = '';
+                    input.style.height = ''; // back to one line
                     updateCommentComposer(input);
                 }
             }
@@ -237,8 +238,44 @@ function initFeed() {
 
             form.hidden = false;
             activeComposer = { post: post, form: form };
-            var input = form.querySelector('input[name="content"]');
+            var input = form.querySelector('[name="content"]');
             if (input) { input.focus(); }
+        }
+
+        // Writes comment text into el, turning URLs into clickable links (same pattern as post captions)
+        var commentUrlPattern = /(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/gi;
+        function setCommentText(el, value) {
+            el.textContent = '';
+            value = value || '';
+            var lastIndex = 0;
+            var match;
+            commentUrlPattern.lastIndex = 0;
+
+            while ((match = commentUrlPattern.exec(value)) !== null) {
+                var url = match[0];
+                // keep ending punctuation like "." or ")" out of the link
+                var trailing = url.match(/[.,!?;:)\]'"]+$/);
+                if (trailing) { url = url.slice(0, -trailing[0].length); }
+                if (!url) { continue; }
+
+                if (match.index > lastIndex) {
+                    el.appendChild(document.createTextNode(value.slice(lastIndex, match.index)));
+                }
+
+                var link = document.createElement('a');
+                link.href = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'text-primary text-decoration-none';
+                link.textContent = url;
+                el.appendChild(link);
+
+                lastIndex = match.index + url.length;
+            }
+
+            if (lastIndex < value.length) {
+                el.appendChild(document.createTextNode(value.slice(lastIndex)));
+            }
         }
 
         function addCommentButton(parent, text, attribute, value) {
@@ -305,7 +342,7 @@ function initFeed() {
             var author = document.createElement('strong');
             author.textContent = comment.author;
             var text = document.createElement('p');
-            text.textContent = comment.content;
+            setCommentText(text, comment.content);
             bubble.appendChild(author);
             bubble.appendChild(text);
             content.appendChild(bubble);
@@ -370,7 +407,7 @@ function initFeed() {
                     reactToggle.innerHTML = '<span class="reaction-icon reaction-icon-' + comment.user_reaction + ' reaction-icon-comment"></span>';
                 } else {
                     var activeHeartIcon = document.createElement('i');
-                    activeHeartIcon.className = 'far fa-heart';
+                    activeHeartIcon.className = 'fas fa-heart'; // filled = you reacted
                     reactToggle.appendChild(activeHeartIcon);
                     reactToggle.title = 'Your reaction: ' + reactionIcons[comment.user_reaction];
                 }
@@ -498,7 +535,7 @@ function initFeed() {
             replyForm.innerHTML =
                 '<div class="feed-post-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
                 '<div class="feed-post-comment-form-row">' +
-                    '<input type="text" name="content" data-comment-content placeholder="Write a reply..." aria-label="Write a reply" autocomplete="off" required>' +
+                    '<textarea name="content" data-comment-content rows="1" placeholder="Write a reply..." aria-label="Write a reply" required></textarea>' +
                     '<button type="button" class="feed-post-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
                     '<button type="submit" aria-label="Send reply" disabled><i class="fas fa-paper-plane"></i></button>' +
                 '</div>' +
@@ -687,7 +724,7 @@ function initFeed() {
             if (post._commentsLoadingMore) { return true; }
             if (post.querySelector('[data-comment-edit-form]')) { return true; }
             if (activeComposer && activeComposer.post === post && activeComposer.form !== mainComposer(post)) { return true; }
-            var replyInputs = post.querySelectorAll('[data-comments-list] [data-comment-form] input[name="content"]');
+            var replyInputs = post.querySelectorAll('[data-comments-list] [data-comment-form] [name="content"]');
             for (var i = 0; i < replyInputs.length; i++) {
                 if (replyInputs[i].value.trim() !== '') { return true; }
             }
@@ -1027,7 +1064,7 @@ function initFeed() {
                     saveButton.disabled = true;
                     commentRequest(editUrl, 'PATCH', { content: content })
                         .then(function () {
-                            commentText.textContent = content;
+                            setCommentText(commentText, content);
                             closeCommentEditor(editForm);
                             return loadComments(editPost);
                         })
@@ -1225,8 +1262,27 @@ function initFeed() {
             var input = e.target.closest('[data-comment-content]');
             if (input) {
                 updateCommentComposer(input);
-                if (input.matches('[data-comment-edit-form] textarea')) {
-                    window.autoResizeTextarea(input, 180);
+                if (input.matches('textarea')) {
+                    // grow into multiple lines as the user types
+                    window.autoResizeTextarea(input, input.matches('[data-comment-edit-form] textarea') ? 180 : 150);
+                }
+            }
+        });
+
+        // Enter sends the comment/reply, Shift+Enter adds a new line
+        document.body.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.shiftKey || e.isComposing) { return; }
+            var textarea = e.target.closest('[data-comment-form] textarea[data-comment-content]');
+            if (!textarea) { return; }
+
+            e.preventDefault();
+            var form = textarea.closest('[data-comment-form]');
+            var submitButton = form.querySelector('button[type="submit"]');
+            if (submitButton && !submitButton.disabled) {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit(submitButton);
+                } else {
+                    submitButton.click();
                 }
             }
         });
@@ -1237,7 +1293,7 @@ function initFeed() {
 
             e.preventDefault();
             var post = form.closest('.feed-post');
-            var input = form.querySelector('input[name="content"]');
+            var input = form.querySelector('[name="content"]');
             var error = commentFormError(form);
             var submitButton = form.querySelector('button[type="submit"]');
             var content = input.value.trim();

@@ -2505,6 +2505,7 @@ input[type="password"]::-ms-clear {
 .feed-post-comment-bubble p {
   margin: 2px 0 0;
   overflow-wrap: anywhere;
+  white-space: pre-line; /* keep line breaks typed with Shift+Enter */
 }
 
 .feed-post-comment-time {
@@ -2805,12 +2806,13 @@ input[type="password"]::-ms-clear {
 
 .feed-post-comment-form-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
   min-width: 0;
 }
 
-.feed-post-comment-form input {
+.feed-post-comment-form input,
+.feed-post-comment-form textarea {
   flex: 1;
   width: 0;
   min-width: 0;
@@ -2820,7 +2822,21 @@ input[type="password"]::-ms-clear {
   font-size: .88rem;
 }
 
-.feed-post-comment-form input:focus {
+/* comment box grows into multiple lines (height set by autoResizeTextarea) */
+.feed-post-comment-form textarea {
+  display: block;
+  min-height: 32px;
+  max-height: 150px;
+  padding: 6px 0;
+  overflow-y: hidden;
+  font-family: inherit;
+  line-height: 1.4;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+.feed-post-comment-form input:focus,
+.feed-post-comment-form textarea:focus {
   outline: 0;
 }
 
