@@ -7,6 +7,7 @@ use App\Mail\FrontendAccountLockedMail;
 use App\Mail\PasswordResetSuccessMail;
 use App\Models\SecuritySetting;
 use App\Models\User;
+use App\Repositories\PasswordResetHistoryRepository;
 use App\Repositories\PasswordResetRepository;
 use App\Repositories\UserRepository;
 use App\Support\SmartLog;
@@ -26,6 +27,7 @@ class AdminAuthService
         private UserRepository $users,
         private EmailService $emailService,
         private PasswordResetRepository $passwordResets,
+        private PasswordResetHistoryRepository $resetHistory,
     ) {
     }
 
@@ -137,7 +139,7 @@ class AdminAuthService
 
     /* ---------- Forgot / reset password ---------- */
 
-    public function sendResetLink(string $email): void
+    public function sendResetLink(string $email, string $ipAddress): void
     {
         $user = $this->users->findAdminByEmail($email);
 
@@ -148,7 +150,16 @@ class AdminAuthService
 
         $token = Str::random(64);
         $this->passwordResets->save($email, Hash::make($token));
-        $this->emailService->sendAdminPasswordResetLink($user, $token, $email);
+
+        // A new link gets a fresh window on the reset page
+        Cache::forget($this->resetOpenedKey($email));
+
+        // Older unused links are replaced by this one
+        $this->resetHistory->supersedePending($user->id);
+
+        if ($this->emailService->sendAdminPasswordResetLink($user, $token, $email)) {
+            $this->resetHistory->recordRequest($user->id, $token, $ipAddress);
+        }
         // try {
         //     Mail::to($email)->send(new AdminPasswordResetMail($token, $email, $user->name));
         // } catch (\Throwable $e) {
@@ -166,8 +177,13 @@ class AdminAuthService
         $record = $this->passwordResets->find($email);
         $linkExpiry = SecuritySetting::valueOf('admin_reset_link_expiry', 120);
 
-        if (! $record || ! Hash::check($token, $record->token)
-            || now()->subSeconds($linkExpiry)->greaterThan($record->created_at)) {
+        if (! $record || ! Hash::check($token, $record->token)) {
+            return 'invalid';
+        }
+
+        if (now()->subSeconds($linkExpiry)->greaterThan($record->created_at)) {
+            $this->resetHistory->markExpired($token);
+
             return 'invalid';
         }
 
@@ -186,6 +202,7 @@ class AdminAuthService
         if ($secondsSinceOpened > SecuritySetting::valueOf('admin_reset_click_window', 60)) {
             $this->passwordResets->delete($email);
             Cache::forget($openedAtKey);
+            $this->resetHistory->markExpired($token);
 
             return 'timeout';
         }
@@ -194,7 +211,7 @@ class AdminAuthService
     }
 
     // Returns false when the new password is the same as the current one
-    public function resetPassword(string $email, string $password, bool $logoutAllDevices): bool
+    public function resetPassword(string $email, string $token, string $password, bool $logoutAllDevices): bool
     {
         $user = $this->users->findAdminByEmail($email);
 
@@ -210,6 +227,7 @@ class AdminAuthService
             }
 
             $user->save();
+            $this->resetHistory->markCompleted($user->id, $token);
 
             $this->emailService->sendPasswordResetSuccessEmail($user);
             // try {

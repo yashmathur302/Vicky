@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\ForgotPasswordRequest;
 use App\Services\Admin\Auth\AdminAuthService;
+use App\Support\ClientInfo;
 
 class ForgotPasswordController extends Controller
 {
@@ -21,7 +22,7 @@ class ForgotPasswordController extends Controller
     {
         $request->ensureIsNotRateLimited();
 
-        $this->auth->sendResetLink($request->email);
+        $this->auth->sendResetLink($request->email, ClientInfo::getRealIp($request));
 
         $request->hitRateLimiter();
 

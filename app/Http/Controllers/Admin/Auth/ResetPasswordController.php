@@ -53,7 +53,7 @@ class ResetPasswordController extends Controller
         }
 
         try {
-            $changed = $this->auth->resetPassword($email, $request->password, $request->boolean('logout_all_devices'));
+            $changed = $this->auth->resetPassword($email, $request->token, $request->password, $request->boolean('logout_all_devices'));
         } catch (\Exception $e) {
             SmartLog::throttledError('Password Reset Error: ' . $e->getMessage(), [], 60);
 
