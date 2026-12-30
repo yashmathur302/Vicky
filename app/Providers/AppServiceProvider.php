@@ -58,10 +58,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         
-        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        // Frontend limits come from security_settings, the second value is used if the row is missing
+        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_register_ip_per_minute', 10))->by($request->ip()));
+
+        RateLimiter::for('feed', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_feed_per_minute', 60))->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip())->response(function (Request $request, array $headers) {
+            return Limit::perMinute(SecuritySetting::valueOf('frontend_login_ip_per_minute', 10))->by($request->ip())->response(function (Request $request, array $headers) {
                 return response()->json([
                     'message' => 'Too many login attempts.',
                     'locked_seconds' => (int) $headers['Retry-After'],
@@ -81,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
                 ], 429, $headers));
         });
         RateLimiter::for('password-reset', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip())->response(function (Request $request, array $headers) {
+            return Limit::perMinute(SecuritySetting::valueOf('frontend_reset_ip_per_minute', 10))->by($request->ip())->response(function (Request $request, array $headers) {
                 return response()->json([
                     'message' => 'Too many requests.',
                     'locked_seconds' => (int) $headers['Retry-After'],
