@@ -139,7 +139,7 @@
 
                                 <span class="text-muted"><i class="fas fa-camera-retro me-2"></i>Posts:</span>
 
-                                <span class="fw-bold badge bg-secondary">0</span>
+                                <span class="fw-bold badge bg-secondary" id="posts-count">{{ $user->posts_count }}</span>
 
                             </div>
 

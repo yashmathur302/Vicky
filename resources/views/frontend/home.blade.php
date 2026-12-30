@@ -33,7 +33,7 @@
             </div>
         </div>
 
-        <div id="feedList"  data-url="{{ route('feed.load') }}"  data-login-url="{{ route('login') }}"></div>
+        <div id="feedList"  data-url="{{ route('feed.load') }}"  data-login-url="{{ route('login') }}" data-comment-counts-url="{{ route('post.comments.counts') }}"></div>
         <div id="feedSkeletons"  aria-hidden="true"></div>
         <div class="feed-page-status" id="feedMsg" role="status" hidden></div>
         <div id="feedSentinel"  aria-hidden="true"></div>

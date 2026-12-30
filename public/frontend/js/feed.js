@@ -29,7 +29,7 @@ function initFeed() {
         var commentReactionLongPressTimer = null;
         var commentReactionLongPressToggle = null;
         var commentReactionTouchStart = null;
-        var commentsBatchSize = 5;
+        var commentsBatchSize = 10;
         var repliesBatchSize = 5;
 
         function setMessage(text, withRetry) {
@@ -208,9 +208,10 @@ function initFeed() {
             if (activeComposer && activeComposer.form === form) { activeComposer = null; }
             if (form) {
                 form.hidden = true;
-                var input = form.querySelector('input[name="content"]');
+                var input = form.querySelector('[name="content"]');
                 if (input) {
                     input.value = '';
+                    input.style.height = ''; // back to one line
                     updateCommentComposer(input);
                 }
             }
@@ -237,8 +238,44 @@ function initFeed() {
 
             form.hidden = false;
             activeComposer = { post: post, form: form };
-            var input = form.querySelector('input[name="content"]');
+            var input = form.querySelector('[name="content"]');
             if (input) { input.focus(); }
+        }
+
+        // Writes comment text into el, turning URLs into clickable links (same pattern as post captions)
+        var commentUrlPattern = /(https?:\/\/[^\s]+|(?:www\.)?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}[^\s]*)/gi;
+        function setCommentText(el, value) {
+            el.textContent = '';
+            value = value || '';
+            var lastIndex = 0;
+            var match;
+            commentUrlPattern.lastIndex = 0;
+
+            while ((match = commentUrlPattern.exec(value)) !== null) {
+                var url = match[0];
+                // keep ending punctuation like "." or ")" out of the link
+                var trailing = url.match(/[.,!?;:)\]'"]+$/);
+                if (trailing) { url = url.slice(0, -trailing[0].length); }
+                if (!url) { continue; }
+
+                if (match.index > lastIndex) {
+                    el.appendChild(document.createTextNode(value.slice(lastIndex, match.index)));
+                }
+
+                var link = document.createElement('a');
+                link.href = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'text-primary text-decoration-none';
+                link.textContent = url;
+                el.appendChild(link);
+
+                lastIndex = match.index + url.length;
+            }
+
+            if (lastIndex < value.length) {
+                el.appendChild(document.createTextNode(value.slice(lastIndex)));
+            }
         }
 
         function addCommentButton(parent, text, attribute, value) {
@@ -262,7 +299,10 @@ function initFeed() {
                         author: reply.author,
                         avatar: reply.avatar,
                         time: reply.time,
+                        time_iso: reply.time_iso,
+                        is_edited: reply.is_edited,
                         is_owner: reply.is_owner,
+                        can_delete: reply.can_delete,
                         reaction_counts: reply.reaction_counts,
                         user_reaction: reply.user_reaction,
                         replies: []
@@ -302,14 +342,30 @@ function initFeed() {
             var author = document.createElement('strong');
             author.textContent = comment.author;
             var text = document.createElement('p');
-            text.textContent = comment.content;
+            setCommentText(text, comment.content);
             bubble.appendChild(author);
             bubble.appendChild(text);
             content.appendChild(bubble);
 
             var time = document.createElement('small');
             time.className = 'feed-post-comment-time';
-            time.textContent = comment.time;
+            if (comment.time_iso) {
+                // updated every minute by live-time.js
+                var liveTime = document.createElement('time');
+                liveTime.setAttribute('datetime', comment.time_iso);
+                liveTime.setAttribute('data-live-time', 'ago');
+                liveTime.textContent = comment.time;
+                time.appendChild(liveTime);
+            } else {
+                time.textContent = comment.time;
+            }
+            if (comment.is_edited) {
+                var editedTag = document.createElement('span');
+                editedTag.className = 'feed-post-comment-edited-tag';
+                editedTag.title = 'This comment has been edited';
+                editedTag.textContent = ' \u00B7 Edited';
+                time.appendChild(editedTag);
+            }
             content.appendChild(time);
 
             var actions = document.createElement('div');
@@ -351,7 +407,7 @@ function initFeed() {
                     reactToggle.innerHTML = '<span class="reaction-icon reaction-icon-' + comment.user_reaction + ' reaction-icon-comment"></span>';
                 } else {
                     var activeHeartIcon = document.createElement('i');
-                    activeHeartIcon.className = 'far fa-heart';
+                    activeHeartIcon.className = 'fas fa-heart'; // filled = you reacted
                     reactToggle.appendChild(activeHeartIcon);
                     reactToggle.title = 'Your reaction: ' + reactionIcons[comment.user_reaction];
                 }
@@ -431,6 +487,13 @@ function initFeed() {
                 deleteMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-delete';
                 deleteMenuItem.dataset.commentMenuItem = '';
             } else {
+                // post owner can delete other users' comments on their post
+                if (comment.can_delete) {
+                    var ownerDeleteItem = addCommentButton(menu, 'Delete', 'data-comment-delete', comment.id);
+                    ownerDeleteItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-delete';
+                    ownerDeleteItem.dataset.commentMenuItem = '';
+                }
+
                 var reportMenuItem = addCommentButton(menu, 'Report', 'data-comment-report', comment.id);
                 reportMenuItem.className = 'feed-post-comment-menu-item feed-post-comment-menu-item-report';
                 reportMenuItem.dataset.commentMenuItem = '';
@@ -472,7 +535,7 @@ function initFeed() {
             replyForm.innerHTML =
                 '<div class="feed-post-comment-emoji-picker" data-comment-emoji-picker hidden></div>' +
                 '<div class="feed-post-comment-form-row">' +
-                    '<input type="text" name="content" data-comment-content placeholder="Write a reply..." aria-label="Write a reply" autocomplete="off" required>' +
+                    '<textarea name="content" data-comment-content rows="1" placeholder="Write a reply..." aria-label="Write a reply" required></textarea>' +
                     '<button type="button" class="feed-post-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>' +
                     '<button type="submit" aria-label="Send reply" disabled><i class="fas fa-paper-plane"></i></button>' +
                 '</div>' +
@@ -515,6 +578,7 @@ function initFeed() {
             }
 
             replies._visibleReplyCount = end;
+            if (typeof window.refreshLiveTimes === 'function') { window.refreshLiveTimes(replies); }
             if (end < replyData.length) {
                 if (!moreButton) {
                     moreButton = document.createElement('button');
@@ -531,6 +595,14 @@ function initFeed() {
             }
         }
 
+        function commentsPageUrl(post, params) {
+            var url = post.dataset.commentsUrl;
+            var query = Object.keys(params).map(function (key) {
+                return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+            }).join('&');
+            return url + (url.indexOf('?') === -1 ? '?' : '&') + query;
+        }
+
         function appendCommentRange(post, start, end, animate) {
             var list = post.querySelector('[data-comments-list]');
             var comments = post._commentsData || [];
@@ -542,24 +614,45 @@ function initFeed() {
             }
 
             post._visibleMainCommentCount = end;
+            if (typeof window.refreshLiveTimes === 'function') { window.refreshLiveTimes(list); }
             var loadMore = post.querySelector('[data-comments-load-more]');
             var loadMoreWrap = post.querySelector('[data-comments-load-more-wrap]');
-            var hasMore = end < comments.length;
+            var hasMore = !!post._commentsHasMore;
             if (loadMore) { loadMore.hidden = !hasMore; }
             if (loadMoreWrap) { loadMoreWrap.hidden = !hasMore; }
         }
 
+        // "+" button: fetch the next 10 comments from the backend
         function loadMoreComments(post) {
-            if (!post || !post._commentsData) { return; }
+            if (!post || !post._commentsHasMore || post._commentsLoadingMore) { return; }
 
-            var start = post._visibleMainCommentCount || 0;
-            if (start >= post._commentsData.length) { return; }
+            var loadMore = post.querySelector('[data-comments-load-more]');
+            var error = post.querySelector('[data-comment-error]');
+            post._commentsLoadingMore = true;
+            if (loadMore) { loadMore.disabled = true; }
 
-            var end = Math.min(start + commentsBatchSize, post._commentsData.length);
-            appendCommentRange(post, start, end, true);
+            commentRequest(commentsPageUrl(post, { before_id: post._commentsCursor }), 'GET').then(function (data) {
+                var newComments = data.comments || [];
+                var start = (post._commentsData || []).length;
+
+                post._commentsData = (post._commentsData || []).concat(newComments);
+                post._commentsHasMore = !!data.has_more;
+                post._commentsCursor = data.next_cursor;
+                appendCommentRange(post, start, post._commentsData.length, true);
+                setCommentCount(post, data.comments_count);
+            }).catch(function (err) {
+                if (err.message !== 'auth' && error) {
+                    error.textContent = err.message;
+                    error.hidden = false;
+                }
+            }).finally(function () {
+                post._commentsLoadingMore = false;
+                if (loadMore) { loadMore.disabled = false; }
+            });
         }
 
-        function loadComments(post) {
+        // extraCount: room for comments added by other users (used by the poller)
+        function loadComments(post, extraCount) {
             var box = post.querySelector('[data-comments-box]');
             var list = post.querySelector('[data-comments-list]');
             var error = post.querySelector('[data-comment-error]');
@@ -567,17 +660,54 @@ function initFeed() {
 
             if (error) { error.hidden = true; }
             var mainForm = mainComposer(post);
+            // remember the open reply box (and its text) so it can be reopened after the reload
+            var openReply = null;
             if (activeComposer && activeComposer.post === post && activeComposer.form !== mainForm) {
-                closeComposer(activeComposer.form);
+                var openReplyInput = activeComposer.form.querySelector('[name="content"]');
+                openReply = {
+                    parentId: activeComposer.form.dataset.parentId,
+                    value: openReplyInput ? openReplyInput.value : '',
+                    focused: openReplyInput && document.activeElement === openReplyInput
+                };
             }
-            return commentRequest(post.dataset.commentsUrl, 'GET').then(function (data) {
-                var visibleCount = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize);
+            // reload as many comments as are already shown (at least 10)
+            var limit = Math.max(post._visibleMainCommentCount || 0, commentsBatchSize) + (extraCount || 0);
+            limit = Math.min(limit, 100);
+
+            // remember which reply threads are open so they stay open after the reload
+            var openThreads = [];
+            list.querySelectorAll('[data-replies-toggle][aria-expanded="true"]').forEach(function (btn) {
+                openThreads.push(btn.getAttribute('data-replies-toggle'));
+            });
+
+            return commentRequest(commentsPageUrl(post, { limit: limit }), 'GET').then(function (data) {
                 var comments = data.comments || [];
-                visibleCount = Math.min(visibleCount, comments.length);
 
                 post._commentsData = comments;
+                post._commentsHasMore = !!data.has_more;
+                post._commentsCursor = data.next_cursor;
                 list.textContent = '';
-                appendCommentRange(post, 0, visibleCount, false);
+                appendCommentRange(post, 0, comments.length, false);
+
+                openThreads.forEach(function (commentId) {
+                    var toggle = list.querySelector('[data-replies-toggle="' + commentId + '"]');
+                    if (toggle) { toggle.click(); }
+                });
+
+                if (openReply) {
+                    activeComposer = null; // the old reply form was removed with the list
+                    var replyForm = list.querySelector('[data-comment-form][data-parent-id="' + openReply.parentId + '"]');
+                    if (replyForm) {
+                        replyForm.hidden = false;
+                        activeComposer = { post: post, form: replyForm };
+                        var replyInput = replyForm.querySelector('[name="content"]');
+                        if (replyInput) {
+                            replyInput.value = openReply.value;
+                            updateCommentComposer(replyInput);
+                            if (openReply.focused) { replyInput.focus(); }
+                        }
+                    }
+                }
 
                 setCommentCount(post, data.comments_count);
                 box.dataset.loaded = '1';
@@ -588,6 +718,88 @@ function initFeed() {
                 }
             });
         }
+
+        // Used by the media preview modal to show comments by default
+        window.loadPostComments = loadComments;
+
+        /* ---------- Poll for comments posted by other users ---------- */
+        var commentCountsUrl = list.dataset.commentCountsUrl;
+        var commentPollMs = 15000;
+        var commentPolling = false;
+
+        // the element that currently holds the post's comments box (feed card or preview modal)
+        function postWithCommentsBox(postId) {
+            var nodes = document.querySelectorAll('.feed-post[data-post-id="' + postId + '"]');
+            for (var i = 0; i < nodes.length; i++) {
+                if (nodes[i].querySelector('[data-comments-box]')) { return nodes[i]; }
+            }
+            return null;
+        }
+
+        function shownCommentCount(post) {
+            var label = post.querySelector('.js-comment-count');
+            return label ? parseInt(label.textContent, 10) || 0 : 0;
+        }
+
+        // skip a reload while the user is typing a reply or editing a comment in this post
+        function isUserBusyInComments(post) {
+            if (post._commentsLoadingMore) { return true; }
+            if (post.querySelector('[data-comment-edit-form]')) { return true; }
+            if (activeComposer && activeComposer.post === post && activeComposer.form !== mainComposer(post)) { return true; }
+            var replyInputs = post.querySelectorAll('[data-comments-list] [data-comment-form] [name="content"]');
+            for (var i = 0; i < replyInputs.length; i++) {
+                if (replyInputs[i].value.trim() !== '') { return true; }
+            }
+            return false;
+        }
+
+        function pollCommentCounts() {
+            if (!commentCountsUrl || commentPolling || document.hidden) { return; }
+
+            var ids = [];
+            document.querySelectorAll('.feed-post[data-post-id]').forEach(function (node) {
+                var id = node.getAttribute('data-post-id');
+                if (id && ids.indexOf(id) === -1) { ids.push(id); }
+            });
+            if (!ids.length) { return; }
+
+            var query = ids.slice(0, 100).map(function (id) {
+                return 'ids[]=' + encodeURIComponent(id);
+            }).join('&');
+
+            commentPolling = true;
+            commentRequest(commentCountsUrl + '?' + query, 'GET').then(function (data) {
+                var counts = data.counts || {};
+                Object.keys(counts).forEach(function (postId) {
+                    var post = postWithCommentsBox(postId);
+                    if (!post) { return; }
+
+                    var newCount = counts[postId];
+                    var oldCount = shownCommentCount(post);
+                    if (newCount === oldCount) { return; }
+
+                    var box = post.querySelector('[data-comments-box]');
+                    if (box.hidden || box.dataset.loaded !== '1') {
+                        // closed: just update the count, fetch fresh comments when opened
+                        setCommentCount(post, newCount);
+                        box.dataset.loaded = '0';
+                        return;
+                    }
+
+                    if (isUserBusyInComments(post)) { return; } // try again on next poll
+                    loadComments(post, Math.max(0, newCount - oldCount));
+                });
+            }).catch(function () {
+                // ignore network errors, next poll will retry
+            }).finally(function () {
+                commentPolling = false;
+            });
+        }
+
+        setInterval(pollCommentCounts, commentPollMs);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { pollCommentCounts(); }
+        });
 
         function sendReaction(post, commentId, reaction) {
             var url = post.dataset.commentActionUrl.replace('__COMMENT_ID__', commentId);
@@ -874,7 +1086,7 @@ function initFeed() {
                     saveButton.disabled = true;
                     commentRequest(editUrl, 'PATCH', { content: content })
                         .then(function () {
-                            commentText.textContent = content;
+                            setCommentText(commentText, content);
                             closeCommentEditor(editForm);
                             return loadComments(editPost);
                         })
@@ -1072,8 +1284,27 @@ function initFeed() {
             var input = e.target.closest('[data-comment-content]');
             if (input) {
                 updateCommentComposer(input);
-                if (input.matches('[data-comment-edit-form] textarea')) {
-                    window.autoResizeTextarea(input, 180);
+                if (input.matches('textarea')) {
+                    // grow into multiple lines as the user types
+                    window.autoResizeTextarea(input, input.matches('[data-comment-edit-form] textarea') ? 180 : 150);
+                }
+            }
+        });
+
+        // Enter sends the comment/reply, Shift+Enter adds a new line
+        document.body.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.shiftKey || e.isComposing) { return; }
+            var textarea = e.target.closest('[data-comment-form] textarea[data-comment-content]');
+            if (!textarea) { return; }
+
+            e.preventDefault();
+            var form = textarea.closest('[data-comment-form]');
+            var submitButton = form.querySelector('button[type="submit"]');
+            if (submitButton && !submitButton.disabled) {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit(submitButton);
+                } else {
+                    submitButton.click();
                 }
             }
         });
@@ -1084,7 +1315,7 @@ function initFeed() {
 
             e.preventDefault();
             var post = form.closest('.feed-post');
-            var input = form.querySelector('input[name="content"]');
+            var input = form.querySelector('[name="content"]');
             var error = commentFormError(form);
             var submitButton = form.querySelector('button[type="submit"]');
             var content = input.value.trim();

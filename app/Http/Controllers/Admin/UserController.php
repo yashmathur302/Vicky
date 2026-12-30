@@ -9,7 +9,7 @@ use App\Models\PasswordResetHistory;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Services\Admin\UserService;
-use App\Services\Auth\RegisterService;
+use App\Services\Frontend\Auth\RegisterService;
 use App\Support\SmartLog;
 use Illuminate\Http\Request;
 
@@ -65,6 +65,7 @@ class UserController extends Controller
         PasswordResetHistory::syncExpiredStatuses(true);
 
         $user = $this->users->findManageable((int) $id);
+        $user->loadCount('posts');
         $loginHistories = $this->users->loginHistory($user->id);
 
         return view('admin.users.update', compact('user', 'loginHistories'));

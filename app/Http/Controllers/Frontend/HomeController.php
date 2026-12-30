@@ -54,6 +54,7 @@ public function feed(Request $request)
 {
     $request->validate([
         'cursor'=> 'nullable|integer|min:0',
+        'user_id'=> 'nullable|integer',
     ]);
 
     $offset = (int) $request->get('cursor', 0);
@@ -69,6 +70,10 @@ public function feed(Request $request)
             $q->where('privacy', 'public')
                 ->orWhere('user_id', $userId);
         })
+
+        // Media popup: only this user's photo/video posts
+        ->when($request->user_id, fn ($q, $id) => $q->where('user_id', $id)
+        ->whereHas('media', fn ($m) => $m->where('media_type', '!=', 'document')))
         ->orderBy('id', 'desc')
         ->skip($offset)
         ->take($perPage)

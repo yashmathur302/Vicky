@@ -16,9 +16,12 @@ function initMediaModal() {
 
         var currentPostId = null;
         var originalPostNode = null;
-        var flatMediaQueue = []; // [{ postNode, url, type, indexInPost, totalInPost }]
+        var flatMediaQueue = [];
         var activeQueueIndex = -1;
         var isExpanded = false;
+        var authorId = null;
+        var olderCursor = null;
+        var loadingOlder = false;
 
         // Parse all media items from a post (supports 5th/6th hidden images via data-media JSON)
         function extractPostMediaItems(postNode) {
@@ -43,22 +46,63 @@ function initMediaModal() {
             });
         }
 
-        // Build flat sequential queue across all media posts in the feed
-        function rebuildMediaQueue() {
-            flatMediaQueue = [];
-            var allPosts = document.querySelectorAll('#feedList .feed-post');
-            allPosts.forEach(function (post) {
-                var items = extractPostMediaItems(post);
-                var total = items.length;
-                items.forEach(function (item, idx) {
-                    flatMediaQueue.push({
-                        postNode: post,
-                        url: item.url,
-                        type: item.type,
-                        indexInPost: idx,
-                        totalInPost: total
-                    });
+                // Queue only the clicked user's media posts
+        function addPostToQueue(post) {
+            var items = extractPostMediaItems(post);
+            items.forEach(function (item, idx) {
+                flatMediaQueue.push({
+                    postNode: post,
+                    url: item.url,
+                    type: item.type,
+                    indexInPost: idx,
+                    totalInPost: items.length
                 });
+            });
+            return items.length > 0;
+        }
+
+        function rebuildMediaQueue(clickedPost) {
+            flatMediaQueue = [];
+            loadingOlder = false;
+            authorId = clickedPost.getAttribute('data-author-id');
+            var posts = feedList.querySelectorAll('.feed-post[data-author-id="' + authorId + '"]');
+            olderCursor = Array.from(posts).filter(addPostToQueue).length;
+        }
+
+        // Fetch this user's older media posts that the feed has not loaded yet
+        function loadOlderPosts() {
+            if (loadingOlder || olderCursor === null) return;
+            loadingOlder = true;
+            var queue = flatMediaQueue;
+
+            fetch(feedList.dataset.url + '?user_id=' + authorId + '&cursor=' + olderCursor, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('http');
+                return res.json();
+            })
+            .then(function (data) {
+                if (queue !== flatMediaQueue) return; // another post was opened meanwhile
+                loadingOlder = false;
+                olderCursor = data.next_cursor;
+
+                var box = document.createElement('template');
+                box.innerHTML = data.html;
+                box.content.querySelectorAll('.feed-post').forEach(function (post) {
+                    var known = queue.some(function (item) { return item.postNode.dataset.postId === post.dataset.postId; });
+                    if (known) return;
+                    // Inline edit needs the post in the feed
+                    post.querySelectorAll('[data-action="edit-post"]').forEach(function (btn) { btn.remove(); });
+                    addPostToQueue(post);
+                });
+
+                var atEnd = activeQueueIndex >= queue.length - 1;
+                if (nextBtn) nextBtn.hidden = atEnd;
+                if (atEnd) loadOlderPosts();
+            })
+            .catch(function () {
+                if (queue === flatMediaQueue) loadingOlder = false;
             });
         }
         
@@ -89,8 +133,17 @@ function initMediaModal() {
             mediaStage.innerHTML = '';
         }
 
+        // comments paging state lives on the post element, so move it with the comments box
+        var commentStateKeys = ['_commentsData', '_commentsHasMore', '_commentsCursor', '_visibleMainCommentCount'];
+        function copyCommentState(from, to) {
+            commentStateKeys.forEach(function (key) {
+                to[key] = from[key];
+            });
+        }
+
         function restoreOriginalPost() {
             if (originalPostNode) {
+                copyCommentState(mediaDetails, originalPostNode);
                 var head = mediaDetails.querySelector('.feed-post-header');
                 var body = mediaDetails.querySelector('.feed-post-body');
                 var stats = mediaDetails.querySelector('.feed-post-stats');
@@ -119,6 +172,7 @@ function initMediaModal() {
             // Update Prev / Next Arrow visibility
             if (prevBtn) prevBtn.hidden = queueIndex <= 0;
             if (nextBtn) nextBtn.hidden = queueIndex >= flatMediaQueue.length - 1;
+            if (queueIndex >= flatMediaQueue.length - 2) loadOlderPosts();
 
             // Update Multi-Image Counter Badge (Only show when post has > 1 images)
             if (counterBadge) {
@@ -160,6 +214,16 @@ function initMediaModal() {
                         mediaDetails.setAttribute(attr, postNode.getAttribute(attr));
                     }
                 });
+
+                copyCommentState(postNode, mediaDetails);
+
+                // Show existing comments by default in preview
+                if (comments) {
+                    comments.hidden = false;
+                    if (comments.dataset.loaded !== '1' && typeof window.loadPostComments === 'function') {
+                        window.loadPostComments(mediaDetails);
+                    }
+                }
             } else {
                 stopStageVideo();
             }
@@ -185,7 +249,7 @@ function initMediaModal() {
                 if (!post) return;
 
                 var clickedIndex = parseInt(tile.getAttribute('data-media-index'), 10) || 0;
-                rebuildMediaQueue();
+                rebuildMediaQueue(post);
 
                 var targetQueueIdx = flatMediaQueue.findIndex(function (item) {
                     return item.postNode === post && item.indexInPost === clickedIndex;

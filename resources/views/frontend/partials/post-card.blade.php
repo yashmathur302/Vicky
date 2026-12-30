@@ -1,4 +1,4 @@
-﻿<article  class="app-card feed-post" id="post-{{ $post['id'] }}" data-post-id="{{ $post['id'] }}"
+﻿<article  class="app-card feed-post" id="post-{{ $post['id'] }}" data-post-id="{{ $post['id'] }}" data-author-id="{{ $post['author_id'] }}"
  data-like-url="{{ route('post.like') }}"
  data-likes-data-url="{{ route('post.likes.data', ['id' => $post['id']]) }}"
  data-comments-url="{{ route('post.comments.index', ['postId' => $post['id']]) }}"
@@ -178,7 +178,7 @@
         <form class="feed-post-comment-form" data-comment-form>
             <div class="feed-post-comment-emoji-picker" data-comment-emoji-picker hidden></div>
             <div class="feed-post-comment-form-row">
-                <input type="text" name="content" data-comment-content placeholder="Write a comment..." aria-label="Write a comment" autocomplete="off" required>
+                <textarea name="content" data-comment-content rows="1" placeholder="Write a comment..." aria-label="Write a comment" required></textarea>
                 <button type="button" class="feed-post-comment-emoji-toggle" data-comment-emoji-toggle aria-label="Choose an emoji" title="Choose an emoji"><i class="far fa-smile"></i></button>
                 <button type="submit" aria-label="Send comment" disabled><i class="fas fa-paper-plane"></i></button>
             </div>

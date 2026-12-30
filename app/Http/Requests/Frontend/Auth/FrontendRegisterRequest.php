@@ -1,6 +1,7 @@
 <?php
 
-namespace App\Http\Requests;
+// namespace App\Http\Requests;
+namespace App\Http\Requests\Frontend\Auth;
 
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,7 +21,8 @@ class FrontendRegisterRequest extends FormRequest
     public function rules(UserRepository $users)
     {
         return [
-            'name' => 'required|string|max:255',
+            // 'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', "regex:/^(?=.*\\pL)[\\pL\\pM\\pN\\x{200C}\\x{200D} .'’-]+$/u"],
             'username' => [
                  'required',
                 'string',
@@ -56,6 +58,7 @@ class FrontendRegisterRequest extends FormRequest
     {
         
         return [
+            'name.regex' => 'The name may only contain letters, numbers with letters, spaces, dots, apostrophes and hyphens.',
             'password.regex' => 'The password must not contain any spaces.',     
             'terms.accepted' => 'You must read and accept the Terms & Conditions to register.',
             

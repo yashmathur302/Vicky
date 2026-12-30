@@ -29,10 +29,11 @@ class SecuritySetting extends Model
         static::deleted(fn () => Cache::forget('security_settings'));
     }
 
-    // All settings as [key => value], cached so login doesn't query the table each time
+    // All settings as [key => value], cached so login doesn't query the table each time.
+    // Only for a minute, so a value changed directly in the database is picked up too.
     public static function allValues(): array
     {
-        return Cache::rememberForever('security_settings', function () {
+        return Cache::remember('security_settings', 60, function () {
             return self::pluck('value', 'key')->map(fn ($value) => (int) $value)->all();
         });
     }

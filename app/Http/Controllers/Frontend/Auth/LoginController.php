@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Frontend\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\FrontendLoginRequest;
-use App\Services\Auth\LoginService;
-use App\Services\Auth\LoginTrackingService;
+use App\Http\Requests\Frontend\Auth\FrontendLoginRequest;
+use App\Services\Frontend\Auth\LoginService;
+use App\Services\Frontend\Auth\LoginTrackingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
