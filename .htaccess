@@ -1,3 +1,9 @@
+# HSTS: browsers that opened the site on HTTPS will only use HTTPS for the next 1 year.
+# Browsers ignore this header on plain http, so localhost is not affected.
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
 <If "%{HTTP_HOST} =~ /thecompuhost\.com$/">
     ErrorDocument 403 https://thecompuhost.com/public/forbidden
     ErrorDocument 406 https://thecompuhost.com/public/forbidden

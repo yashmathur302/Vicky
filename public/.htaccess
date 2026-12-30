@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Live site only: send http to https (localhost stays on http)
+    RewriteCond %{HTTP_HOST} thecompuhost\.com$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
     # Private files go to Laravel, which shows the 403 page
     RewriteRule (^|/)(\.(?!well-known)|error_log$) index.php [NC,L]
 

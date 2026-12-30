@@ -12,7 +12,7 @@ use App\Http\Controllers\Admin\Auth\ResetPasswordController;
 use App\Http\Middleware\CheckAdminStatus;
 use App\Services\Frontend\Auth\VerificationReminderService;
 
-//redirects
+
 Route::get('/', fn () => redirect()->route('login'));
 Route::get('/admin', fn () => redirect()->route('admin.auth.login'));
   
@@ -75,8 +75,8 @@ Route::get('/internal/verification-reminders/{token}', function (string $token, 
     return response()->json($service->run());
 });
 
-// Private files (.env, .git, composer...) show the 403 page. The .htaccess files send such requests here.
+
 Route::get('/{path}', fn () => abort(403))
     ->where('path', '(?i)(?:forbidden|(?:.*/)?\.(?!well-known).*|(?:.*/)?composer\.(?:json|lock|phar)|(?:app|bootstrap|config|database|resources|routes|tests|vendor)(?:/.*)?|storage/(?:app|framework|logs)(?:/.*)?|artisan|error_log|package(?:-lock)?\.json|phpunit\.xml|vite\.config\.js)')
-    ->withoutMiddleware('web') // no session, so it works even if the database is down
+    ->withoutMiddleware('web') 
     ->name('forbidden');

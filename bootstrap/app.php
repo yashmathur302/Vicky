@@ -18,6 +18,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+
+        // Only accept requests for our own domain (APP_URL, with or without www).
+       
+        $middleware->trustHosts(at: function () {
+            $host = preg_replace('/^www\./i', '', (string) parse_url(config('app.url'), PHP_URL_HOST));
+
+            return ['^(www\.)?' . preg_quote($host) . '$'];
+        }, subdomains: false);
         
         $middleware->append(\App\Http\Middleware\NormalizeLineEndings::class);
         $middleware->appendToGroup('web', SyncExpiredStates::class);
