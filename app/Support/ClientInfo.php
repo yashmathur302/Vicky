@@ -270,23 +270,14 @@ final class ClientInfo
         return trim($value, " \t\n\r\0\x0B\"");
     }
     
+    // Uses the connection IP only. Headers like X-Forwarded-For / CF-Connecting-IP are sent
+    // by the client and can be faked, so Laravel only reads them from proxies listed in
+    // TRUSTED_PROXIES (see bootstrap/app.php).
     public static function getRealIp(Request $request): string
     {
-        $publicFlags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
-    
-        $candidates = [
-            $request->header('CF-Connecting-IP'),
-            $request->header('X-Forwarded-For') ? trim(explode(',', $request->header('X-Forwarded-For'))[0]) : null,
-        ];
-    
-        foreach ($candidates as $candidate) {
-            if ($candidate && filter_var($candidate, FILTER_VALIDATE_IP, $publicFlags)) {
-                return $candidate;
-            }
-        }
-    
         $ip = $request->ip();
-        
+
+        // Local testing (XAMPP) only: show the machine's public IP instead of 127.0.0.1
         if (app()->isLocal() && in_array($ip, ['127.0.0.1', '::1'], true)) {
             return Cache::remember('local_public_ip', 3600, function () {
                 try {
@@ -303,21 +294,7 @@ final class ClientInfo
                 return '127.0.0.1';
             });
         }
-    
-        // Sirf Localhost (XAMPP) par testing ke liye Public IP fetch karein
-        // if (app()->isLocal() && in_array($ip, ['127.0.0.1', '::1'], true)) {
-        //     try {
-        //         $response = Http::timeout(2)->get('https://api.ipify.org');
-        //         $publicIp = trim($response->body());
-    
-        //         if ($response->successful() && filter_var($publicIp, FILTER_VALIDATE_IP)) {
-        //             return $publicIp;
-        //         }
-        //     } catch (\Throwable $e) {
-        //         // Internet off ya timeout hone par fallback niche return hoga
-        //     }
-        // }
-    
+
         return $ip ?: '0.0.0.0';
     }
 }

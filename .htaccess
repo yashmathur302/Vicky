@@ -1,4 +1,29 @@
+# Only "public" may be opened in a browser. Everything private goes to the 403 page.
+# (%1 is the folder the project runs in, so this works on localhost/newproject and on the live domain)
+# Live server only: Apache blocks .htaccess (403) and ModSecurity blocks some files (406) before the rules
+# below run, and the hosting then shows its own error page. Send those errors to our page too.
+<If "%{HTTP_HOST} =~ /thecompuhost\.com$/">
+    ErrorDocument 403 https://thecompuhost.com/public/forbidden
+    ErrorDocument 406 https://thecompuhost.com/public/forbidden
+</If>
 
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Home page: open the site from the public folder
+    RewriteCond %{REQUEST_URI} ^(.*)/$
+    RewriteRule ^$ %1/public/ [R=302,L]
+
+    # Private files: show the 403 page
+    RewriteCond %{REQUEST_URI}::$1 ^(.*)/(.+)::\2$ [NC]
+    RewriteRule ^((?:.*/)?\.(?!well-known).*|(?:app|bootstrap|config|database|resources|routes|storage|tests|vendor)(?:/.*)?|composer\..*|package(?:-lock)?\.json|artisan|phpunit\.xml|vite\.config\.js|README\.md|error_log)$ %1/public/forbidden [NC,R=302,L]
+
+    # Anything that does not exist here goes to Laravel, which opens the page or shows the 404 page
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI}::$1 ^(.*)/(.+)::\2$ [NC]
+    RewriteRule ^(?!\.well-known)(.+)$ %1/public/$1 [R=302,L]
+</IfModule>
 
 # php -- BEGIN cPanel-generated handler, do not edit
 # Set the “ea-php84” package as the default “PHP” programming language.

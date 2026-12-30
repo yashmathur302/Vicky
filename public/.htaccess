@@ -5,6 +5,17 @@
 
     RewriteEngine On
 
+    # Private files go to Laravel, which shows the 403 page
+    RewriteRule (^|/)(\.(?!well-known)|error_log$) index.php [NC,L]
+
+    # "admin" is also a real folder here, so send /admin to Laravel (admin login)
+    RewriteRule ^admin/?$ index.php [L]
+
+    # Opening any other folder (uploads, storage...) shows the 403 page, not its file list
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI}::$1 ^(.*)/(.+)::\2$ [NC]
+    RewriteRule ^(.+)$ %1/forbidden [R=302,L]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
