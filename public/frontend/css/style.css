@@ -643,6 +643,27 @@ input[type="password"]::-ms-clear {
   text-align: center;
 }
 
+.error-card {
+  text-align: center;
+}
+
+.error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 20px;
+  border: 1px solid var(--auth-edge);
+  border-radius: 50%;
+  background: var(--auth-field);
+  font-size: 32px;
+}
+
+.error-button {
+  text-decoration: none;
+}
+
 .auth-terms-modal .modal-content {
   border: 1px solid rgba(255, 255, 255, .15);
   border-radius: var(--theme-radius-lg);
