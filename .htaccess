@@ -1,7 +1,3 @@
-# Only "public" may be opened in a browser. Everything private goes to the 403 page.
-# (%1 is the folder the project runs in, so this works on localhost/newproject and on the live domain)
-# Live server only: Apache blocks .htaccess (403) and ModSecurity blocks some files (406) before the rules
-# below run, and the hosting then shows its own error page. Send those errors to our page too.
 <If "%{HTTP_HOST} =~ /thecompuhost\.com$/">
     ErrorDocument 403 https://thecompuhost.com/public/forbidden
     ErrorDocument 406 https://thecompuhost.com/public/forbidden
