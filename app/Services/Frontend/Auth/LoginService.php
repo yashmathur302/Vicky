@@ -2,6 +2,7 @@
 
 namespace App\Services\Frontend\Auth;
 
+use App\Models\SecuritySetting;
 use App\Models\User;
 use App\Repositories\UserRepository;
 use App\Services\EmailService;
@@ -13,12 +14,6 @@ use Illuminate\Validation\ValidationException;
 
 class LoginService
 {
-    private const MAX_ATTEMPTS = 5;
-    private const ATTEMPT_WINDOW_TIME = 600; // 10m
-    private const LOCK_LEVEL_TIME = 1200;
-
-    private const LOCK_DURATIONS = [1 => 60, 2 => 120, 3 => 180, 4 => 240, 5 => 300];
-
     public function __construct(
         private UserRepository $users,
         private EmailService $emailService,
@@ -113,8 +108,10 @@ class LoginService
 
     private function handleFailedPassword(User $user, string $attemptKey, string $lockLevelKey, string $hardLockKey): void
     {
-        RateLimiter::hit($attemptKey, self::ATTEMPT_WINDOW_TIME);
-        $retriesLeft = RateLimiter::retriesLeft($attemptKey, self::MAX_ATTEMPTS);
+        $maxAttempts = SecuritySetting::valueOf('frontend_login_max_attempts', 5);
+
+        RateLimiter::hit($attemptKey, SecuritySetting::valueOf('frontend_login_attempt_window', 600));
+        $retriesLeft = RateLimiter::retriesLeft($attemptKey, $maxAttempts);
 
         if ($retriesLeft > 0) {
             throw ValidationException::withMessages([
@@ -122,10 +119,11 @@ class LoginService
             ]);
         }
 
-        $level = min((int) Cache::get($lockLevelKey, 0) + 1, count(self::LOCK_DURATIONS));
-        $lockDuration = self::LOCK_DURATIONS[$level];
+        // Every new lock goes one level higher (max 5), and each level has its own lock time
+        $level = min((int) Cache::get($lockLevelKey, 0) + 1, 5);
+        $lockDuration = SecuritySetting::valueOf('frontend_lock_level_' . $level, 60 * $level);
 
-        Cache::put($lockLevelKey, $level, self::LOCK_LEVEL_TIME);
+        Cache::put($lockLevelKey, $level, SecuritySetting::valueOf('frontend_lock_level_memory', 1200));
         Cache::put($hardLockKey, now()->addSeconds($lockDuration)->timestamp, $lockDuration);
         RateLimiter::clear($attemptKey);
 

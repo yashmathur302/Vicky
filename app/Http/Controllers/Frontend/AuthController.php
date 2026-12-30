@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Models\SecurityAlert;
+use App\Models\SecuritySetting;
 use App\Support\SecurityAlertLink;
 use App\Services\EmailService;
 
@@ -91,7 +92,7 @@ class AuthController extends Controller
             ], 429);
         }
 
-        RateLimiter::hit($cooldownKey, 60);
+        RateLimiter::hit($cooldownKey, SecuritySetting::valueOf('frontend_resend_verification_cooldown', 60));
 
         if (! $emailService->sendVerificationEmail($user)) {
              RateLimiter::clear($cooldownKey);

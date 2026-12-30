@@ -66,7 +66,7 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
     
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     
-    Route::get('/feed', [HomeController::class, 'feed'])->middleware('throttle:60,1')->name('feed.load');
+    Route::get('/feed', [HomeController::class, 'feed'])->middleware('throttle:feed')->name('feed.load');
     
      Route::post('/post/store', [PostController::class, 'store'])->name('post.store');
      

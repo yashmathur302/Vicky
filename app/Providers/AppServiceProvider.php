@@ -68,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
                 ], 429, $headers);
             });
         });
+        
 
         // Per-IP limit on admin login, so unknown usernames can't be tried endlessly.
         // The limit comes from security_settings; locked_seconds is what the login page's countdown reads.
