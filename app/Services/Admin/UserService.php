@@ -14,6 +14,7 @@ use App\Models\PostMedia;
 use App\Models\SecuritySetting;
 use App\Models\User;
 use App\Models\UserInfo;
+use App\Notifications\VerifyEmailReminder;
 use App\Repositories\PasswordResetRepository;
 use App\Support\SmartLog;
 use Carbon\Carbon;
@@ -50,13 +51,19 @@ class UserService
     // $data is the validated form plus the checkbox flags from UpdateUserRequest::flags()
     public function update(User $user, array $data): void
     {
+        // In case, Toggles the admin did not touch, keep their current value
+        $data['email_verified'] ??= (bool) $user->email_verified_at;
+        $data['is_banned'] ??= (bool) $user->is_banned;
+
         $wasBanned = $user->is_banned;
         $email = normalize_email($data['email']);
         $emailChanged = $email !== normalize_email($user->email);
         $isNewlyVerified = false;
+        $sendReminder = false;
         $filesToDelete = [];
 
-        DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$filesToDelete) {
+        // DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$filesToDelete) {
+        DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$sendReminder, &$filesToDelete) {
             $user->name = $data['name'];
             $user->email = $email;
             $user->username = $data['username'];
@@ -74,6 +81,21 @@ class UserService
             }
 
             $user->is_banned = $data['is_banned'];
+
+            if ($user->is_banned != $wasBanned) {
+                $user->admin_ban_decision = $user->is_banned ? 'banned' : 'unbanned';
+            }
+
+            // Unverified user: an unban or a new email gives fresh time to verify
+            if (! $user->email_verified_at) {
+                $sendReminder = $wasBanned && ! $user->is_banned;
+
+                if ($sendReminder) {
+                    $user->verification_reminder_sent_at = now();
+                } elseif ($emailChanged || $user->isDirty('email_verified_at')) {
+                    $user->verification_reminder_sent_at = null;
+                }
+            }
 
             // A ban or a new password takes effect on every device right away
             if (($user->is_banned && ! $wasBanned) || ! empty($data['password'])) {
@@ -119,6 +141,16 @@ class UserService
 
         if ($isNewlyVerified) {
             $this->sendMail($user, new EmailVerifiedConfirmation($user), 'Admin Verification Confirmation Mail Failed');
+        }
+
+        if ($sendReminder) {
+            try {
+                $user->notify(new VerifyEmailReminder);
+            } catch (\Throwable $e) {
+                // null lets the reminder job send it again
+                $user->forceFill(['verification_reminder_sent_at' => null])->save();
+                SmartLog::throttledError('Unban Reminder Mail Failed: ' . $e->getMessage(), [], 60);
+            }
         }
 
         if ($user->is_banned && ! $wasBanned) {

@@ -21,7 +21,6 @@ class FrontendRegisterRequest extends FormRequest
     public function rules(UserRepository $users)
     {
         return [
-            // 'name' => 'required|string|max:255',
             'name' => ['required', 'string', 'max:255', "regex:/^(?=.*\\pL)[\\pL\\pM\\pN\\x{200C}\\x{200D} .'’-]+$/u"],
             'username' => [
                  'required',
@@ -38,6 +37,10 @@ class FrontendRegisterRequest extends FormRequest
                 'max:255',
                 'email:rfc,strict',
                 function ($attribute, $value, $fail) use ($users) {
+                    // if ($users->findDeletedByEmail($value)?->admin_ban_decision === 'banned') {
+                    if ($users->findDeletedByEmail($value)?->is_banned) {
+                        return $fail('This account is banned. Please contact the admin.');
+                    }
                     if ($users->emailExists($value)) {
                         $fail('The email has already been taken.');
                     }
