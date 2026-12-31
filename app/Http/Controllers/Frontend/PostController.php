@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Models\Follower;
 use App\Support\SmartLog;
 use App\Support\PostFormatter;
+use App\Support\MediaMetadata;
 
 
 class PostController extends Controller
@@ -89,6 +90,15 @@ public function store(Request $request)
 
     if ($counts['video'] > 1){ return response()->json(['message' => 'Only 1 video is allowed per post.'], 422);}
     if ($counts['document'] > 1)  { return response()->json(['message' => 'Only 1 PDF document is allowed per post.'], 422);  }
+
+    // Remove GPS and other hidden data before anything is saved
+    try {
+        foreach ($parsedFiles as $item) {
+            MediaMetadata::strip($item['file']->getRealPath());
+        }
+    } catch (\UnexpectedValueException $e) {
+        return response()->json(['message' => 'This file seems to be damaged. Please try another one.'], 422);
+    }
 
     try  {
         

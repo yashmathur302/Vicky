@@ -278,6 +278,9 @@
                                 </div>
                             </div>
 
+                            <input type="hidden" name="was_verified" value="{{ $user->email_verified_at ? 1 : 0 }}">
+                            <input type="hidden" name="was_banned" value="{{ $user->is_banned ? 1 : 0 }}">
+
 
                             <div class="col-md-3 my-4 d-flex">
 

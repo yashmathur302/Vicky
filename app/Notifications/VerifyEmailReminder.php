@@ -45,8 +45,8 @@ class VerifyEmailReminder extends VerifyEmail
             ->subject('Action required: verify your email')
             ->greeting('Hi there!')
             ->line("You signed up recently but haven't verified your email address yet.")
-            ->line("If your email is not verified within {$timeLimit} minutes, your account will be suspended. Please verify your email address to avoid this.");
-            // ->action('Verify Email Address', $url);
+            ->line("If your email is not verified within {$timeLimit} minutes, your account will be suspended. Please verify your email address to avoid this.")
+            ->action('Verify Email Address', $url);
 
 
         if (! empty($reportUrl)) {

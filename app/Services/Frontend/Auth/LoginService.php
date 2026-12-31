@@ -31,7 +31,8 @@ class LoginService
         $this->banIfStillUnverified($user);
 
         if ($user->is_banned) {
-            $message = $user->email_verified_at
+            // $message = $user->email_verified_at
+            $message = $user->admin_ban_decision === 'banned'
                 ? 'Your account has been banned by the administration. You cannot access this platform.'
                 : 'Your account has been suspended because your email address was not verified.';
 
@@ -68,7 +69,9 @@ class LoginService
             return;
         }
 
-        if ($user->created_at->diffInMinutes(now()) < config('verification.ban_after_minutes')) {
+        $noticeMins = config('verification.ban_after_minutes') - config('verification.reminder_after_minutes');
+
+        if (! $user->verification_reminder_sent_at || $user->verification_reminder_sent_at->diffInMinutes(now()) < $noticeMins) {
             return;
         }
 

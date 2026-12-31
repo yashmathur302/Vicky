@@ -122,7 +122,11 @@ return [
     | confirmation screen. By default, the timeout lasts for three hours.
     |
     */
-
+    
+    // Minutes the link in the reminder mail works: at least as long as the ban notice
+    'verification' => [
+        'expire' => max(60, env('VERIFY_BAN_AFTER_MINS', 2) - env('VERIFY_REMINDER_AFTER_MINS', 1)),
+    ],
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];

@@ -67,8 +67,11 @@ class UpdateUserRequest extends FormRequest
     public function flags(): array
     {
         return [
-            'email_verified' => $this->has('email_verified_at'),
-            'is_banned' => $this->has('is_banned'),
+            // null = the admin did not touch this toggle
+            'email_verified' => $this->has('email_verified_at') === $this->boolean('was_verified') ? null : $this->has('email_verified_at'),
+            'is_banned' => $this->has('is_banned') === $this->boolean('was_banned') ? null : $this->has('is_banned'),
+            // 'email_verified' => $this->has('email_verified_at'),
+            // 'is_banned' => $this->has('is_banned'),
             'is_private' => $this->has('is_private'),
             'remove_profile_picture' => $this->remove_profile_picture == 1,
             'remove_cover_image' => $this->remove_cover_image == 1,

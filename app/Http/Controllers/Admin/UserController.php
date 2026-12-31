@@ -46,6 +46,11 @@ class UserController extends Controller
     // Same create-or-restore steps as frontend sign-up
     public function store(StoreUserRequest $request, RegisterService $registerService)
     {
+        // A deleted account that was banned comes back only after the admin confirms
+        if (! $request->boolean('confirm_banned') && $this->users->findDeletedByEmail($request->email)?->is_banned) {
+            return response()->json(['message' => 'This email belongs to a deleted account that was banned.'], 409);
+        }
+
         try {
             $user = $registerService->register($request->validated());
         } catch (ValidationException $e) {
