@@ -63,11 +63,9 @@ class UserService
         $sendReminder = false;
         $filesToDelete = [];
 
-        DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$filesToDelete) {
+        DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$sendReminder, &$filesToDelete) {
             $this->users->freeUsernameFromDeleted($data['username'], $email);
 
-        // DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$filesToDelete) {
-        DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$sendReminder, &$filesToDelete) {
             $user->name = $data['name'];
             $user->email = $email;
             $user->username = $data['username'];
