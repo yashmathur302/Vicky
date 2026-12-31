@@ -248,6 +248,8 @@ class UserService
 
         $commentIds = DB::table('post_comments')->whereIn('post_id', $postIds)->select('id');
         DB::table('comment_reactions')->whereIn('comment_id', $commentIds)->delete();
+        // unlink first: InnoDB cannot cascade through more than 15 reply levels
+        DB::table('post_comments')->whereIn('post_id', $postIds)->update(['parent_id' => null]);
         DB::table('post_comments')->whereIn('post_id', $postIds)->delete();
 
         Post::whereIn('id', $postIds)->delete();
@@ -292,6 +294,8 @@ class UserService
             ->pluck('total', 'post_id');
 
         DB::table('comment_reactions')->whereIn('comment_id', $commentIds)->delete();
+        // unlink first: InnoDB cannot cascade through more than 15 reply levels
+        DB::table('post_comments')->whereIn('id', $commentIds)->update(['parent_id' => null]);
         DB::table('post_comments')->whereIn('id', $commentIds)->delete();
         $this->decrementPostCounts('comments_count', $commentsPerPost);
     }

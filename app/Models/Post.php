@@ -122,6 +122,8 @@ class Post extends Model
             $commentIds = PostComment::where('post_id', $post->id)->select('id');
 
             CommentReaction::whereIn('comment_id', $commentIds)->delete();
+            // unlink first: InnoDB cannot cascade through more than 15 reply levels
+            PostComment::where('post_id', $post->id)->update(['parent_id' => null]);
             PostComment::where('post_id', $post->id)->delete();
 
             if (!empty($mediaPaths)) {

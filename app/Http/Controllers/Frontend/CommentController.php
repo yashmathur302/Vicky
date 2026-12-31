@@ -178,6 +178,8 @@ class CommentController extends Controller
             $ids = array_values(array_unique($ids));
             $activeDeletedCount = count(array_intersect($ids, $activeIds));
             DB::table('comment_reactions')->whereIn('comment_id', $ids)->delete();
+            // unlink first: InnoDB cannot cascade through more than 15 reply levels
+            PostComment::whereIn('id', $ids)->update(['parent_id' => null]);
             PostComment::whereIn('id', $ids)->delete();
 
             $lockedPost->comments_count = max(
@@ -314,30 +316,49 @@ class CommentController extends Controller
         return PostComment::whereNull('deleted_at')->findOrFail($commentId);
     }
 
-    // Builds the reply tree only for the given top-level comments
+    // Each given comment gets one flat "replies" list with all its descendants, depth-first
     private function buildCommentTree($topComments)
     {
         if ($topComments->isEmpty()) {
             return [];
         }
 
-        $comments = $topComments->values();
-        $parentIds = $comments->pluck('id')->all();
+        $postId = $topComments->first()->post_id;
 
-        // load replies level by level
-        while ($parentIds) {
-            $replies = PostComment::with('user')
-                ->whereIn('parent_id', $parentIds)
-                ->whereNull('deleted_at')
-                ->whereHas('user', function ($query) {
-                    $query->where('is_banned', false);
-                })
-                ->orderBy('id')
-                ->get();
-
-            $comments = $comments->concat($replies);
-            $parentIds = $replies->pluck('id')->all();
+        // visible replies of the post, grouped by parent
+        $childIds = [];
+        $parentIds = PostComment::where('post_id', $postId)
+            ->whereNotNull('parent_id')
+            ->whereNull('deleted_at')
+            ->whereHas('user', function ($query) {
+                $query->where('is_banned', false);
+            })
+            ->orderBy('id')
+            ->pluck('parent_id', 'id');
+        foreach ($parentIds as $id => $parentId) {
+            $childIds[(int) $parentId][] = (int) $id;
         }
+
+        // walk each thread with a stack; reversed so the lowest id is taken first
+        $replyIds = [];
+        foreach ($topComments as $topComment) {
+            $threadIds = [];
+            $stack = array_reverse($childIds[(int) $topComment->id] ?? []);
+            while ($stack) {
+                $id = array_pop($stack);
+                $threadIds[] = $id;
+                foreach (array_reverse($childIds[$id] ?? []) as $childId) {
+                    $stack[] = $childId;
+                }
+            }
+            $replyIds[(int) $topComment->id] = $threadIds;
+        }
+
+        $replies = PostComment::with('user')
+            ->whereIn('id', array_merge(...array_values($replyIds)))
+            ->get()
+            ->keyBy('id');
+        $comments = $topComments->concat($replies);
 
         $ids = $comments->pluck('id');
         $reactionCounts = DB::table('comment_reactions')
@@ -352,47 +373,46 @@ class CommentController extends Controller
             ->where('user_id', auth()->id())
             ->pluck('reaction_type', 'comment_id');
 
-        // root (0) keeps the order of $topComments
-        $children = [0 => $topComments->values()->all()];
-        foreach ($comments->slice($topComments->count()) as $comment) {
-            $children[(int) $comment->parent_id][] = $comment;
-        }
-
         // all comments in the tree belong to the same post
-        $isPostOwner = (int) Post::whereKey($topComments->first()->post_id)->value('user_id') === (int) auth()->id();
+        $isPostOwner = (int) Post::whereKey($postId)->value('user_id') === (int) auth()->id();
 
-        $buildTree = function ($parentId) use (&$buildTree, &$children, $reactionCounts, $myReactions, $isPostOwner) {
-            $items = [];
-            $childComments = $children[$parentId] ?? [];
-
-            foreach ($childComments as $comment) {
-                $counts = [];
-                foreach ($reactionCounts->get($comment->id, collect()) as $reaction) {
-                    $counts[$reaction->reaction_type] = (int) $reaction->total;
-                }
-
-                $items[] = [
-                    'id' => (int) $comment->id,
-                    'parent_id' => $comment->parent_id,
-                    'content' => $comment->content,
-                    'author' => $comment->user->name,
-                    'avatar' => $comment->user->avatar_url,
-                    'time' => $comment->created_at
-                        ? ($comment->created_at->diffInSeconds(now()) < 60 ? 'few seconds ago' : $comment->created_at->diffForHumans())
-                        : '',
-                    'time_iso' => $comment->created_at ? $comment->created_at->toIso8601String() : null,
-                    'is_edited' => $comment->edited_at !== null,
-                    'is_owner' => (int) $comment->user_id === (int) auth()->id(),
-                    'can_delete' => $isPostOwner || (int) $comment->user_id === (int) auth()->id(),
-                    'reaction_counts' => $counts,
-                    'user_reaction' => $myReactions->get($comment->id),
-                    'replies' => $buildTree((int) $comment->id),
-                ];
+        $formatComment = function ($comment, $replies) use ($reactionCounts, $myReactions, $isPostOwner) {
+            $counts = [];
+            foreach ($reactionCounts->get($comment->id, collect()) as $reaction) {
+                $counts[$reaction->reaction_type] = (int) $reaction->total;
             }
 
-            return $items;
+            return [
+                'id' => (int) $comment->id,
+                'parent_id' => $comment->parent_id,
+                'content' => $comment->content,
+                'author' => $comment->user->name,
+                'avatar' => $comment->user->avatar_url,
+                'time' => $comment->created_at
+                    ? ($comment->created_at->diffInSeconds(now()) < 60 ? 'few seconds ago' : $comment->created_at->diffForHumans())
+                    : '',
+                'time_iso' => $comment->created_at ? $comment->created_at->toIso8601String() : null,
+                'is_edited' => $comment->edited_at !== null,
+                'is_owner' => (int) $comment->user_id === (int) auth()->id(),
+                'can_delete' => $isPostOwner || (int) $comment->user_id === (int) auth()->id(),
+                'reaction_counts' => $counts,
+                'user_reaction' => $myReactions->get($comment->id),
+                'replies' => $replies,
+            ];
         };
 
-        return $buildTree(0);
+        $items = [];
+        foreach ($topComments as $topComment) {
+            $threadReplies = [];
+            foreach ($replyIds[(int) $topComment->id] as $id) {
+                // skip a reply deleted between the two queries
+                if ($replies->has($id)) {
+                    $threadReplies[] = $formatComment($replies->get($id), []);
+                }
+            }
+            $items[] = $formatComment($topComment, $threadReplies);
+        }
+
+        return $items;
     }
 }
