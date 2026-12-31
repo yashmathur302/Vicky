@@ -40,6 +40,15 @@ class PostComment extends Model
         ];
     }
 
+    // Not deleted, and written by a user who is not banned or deleted
+    public function scopeVisible($query)
+    {
+        return $query->whereNull('deleted_at')
+            ->whereHas('user', function ($query) {
+                $query->where('is_banned', false);
+            });
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Relationships

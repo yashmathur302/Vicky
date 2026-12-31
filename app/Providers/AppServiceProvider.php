@@ -63,6 +63,17 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('feed', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_feed_per_minute', 60))->by($request->user()?->id ?: $request->ip()));
 
+        // Comments, per user: posting, changing (edit / delete / react) and loading are counted separately
+        $tooManyRequests = fn (Request $request, array $headers) => response()->json([
+            'message' => 'You are doing this too fast. Please try again in ' . $headers['Retry-After'] . ' seconds.',
+        ], 429, $headers);
+
+        RateLimiter::for('comment', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_comment_per_minute', 30))->by($request->user()?->id ?: $request->ip())->response($tooManyRequests));
+
+        RateLimiter::for('comment-action', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_comment_action_per_minute', 60))->by($request->user()?->id ?: $request->ip())->response($tooManyRequests));
+
+        RateLimiter::for('comment-load', fn (Request $request) => Limit::perMinute(SecuritySetting::valueOf('frontend_comment_load_per_minute', 180))->by($request->user()?->id ?: $request->ip())->response($tooManyRequests));
+
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(SecuritySetting::valueOf('frontend_login_ip_per_minute', 10))->by($request->ip())->response(function (Request $request, array $headers) {
                 return response()->json([

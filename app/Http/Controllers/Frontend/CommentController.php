@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 class CommentController extends Controller
 {
+    // Replies sent per comment; the page asks for the next ones with ?offset=
+    private const REPLIES_PER_PAGE = 10;
+
     public function index(Request $request, $postId)
     {
         $post = $this->visiblePost($postId);
@@ -23,10 +26,7 @@ class CommentController extends Controller
         $topComments = PostComment::with('user')
             ->where('post_id', $post->id)
             ->whereNull('parent_id')
-            ->whereNull('deleted_at')
-            ->whereHas('user', function ($query) {
-                $query->where('is_banned', false);
-            })
+            ->visible()
             ->when($beforeId > 0, function ($query) use ($beforeId) {
                 $query->where('id', '<', $beforeId);
             })
@@ -54,6 +54,9 @@ class CommentController extends Controller
         ]);
 
         $counts = Post::whereIn('id', $data['ids'])
+            ->whereHas('user', function ($query) {
+                $query->where('is_banned', false);
+            })
             ->where(function ($query) {
                 $query->where('privacy', 'public')
                     ->orWhere('user_id', auth()->id());
@@ -77,7 +80,7 @@ class CommentController extends Controller
 
         if (! empty($data['parent_id'])) {
             PostComment::where('post_id', $post->id)
-                ->whereNull('deleted_at')
+                ->visible()
                 ->whereKey($data['parent_id'])
                 ->firstOrFail();
         }
@@ -112,15 +115,19 @@ class CommentController extends Controller
         ], 201);
     }
 
-    public function replies($commentId)
+    public function replies(Request $request, $commentId)
     {
+        $offset = max(0, (int) $request->query('offset', 0));
         $comment = $this->findComment($commentId);
         $this->visiblePost($comment->post_id);
 
         $comment->load('user');
-        $tree = $this->buildCommentTree(collect([$comment]));
+        $tree = $this->buildCommentTree(collect([$comment]), $offset);
 
-        return response()->json(['comments' => $tree[0]['replies'] ?? []]);
+        return response()->json([
+            'comments' => $tree[0]['replies'],
+            'replies_count' => $tree[0]['replies_count'],
+        ]);
     }
 
     public function update(Request $request, $commentId)
@@ -157,30 +164,42 @@ class CommentController extends Controller
             $lockedPost = Post::whereKey($post->id)->lockForUpdate()->firstOrFail();
             $comments = PostComment::where('post_id', $lockedPost->id)
                 ->get(['id', 'parent_id', 'deleted_at']);
-            $activeIds = $comments->filter(function ($item) {
-                return $item->deleted_at === null;
-            })->pluck('id')->map(function ($id) {
-                return (int) $id;
-            })->all();
-            $ids = [(int) $comment->id];
-            $parents = $ids;
-
-            while ($parents) {
-                $children = $comments->whereIn('parent_id', $parents)->pluck('id')
-                    ->map(function ($id) {
-                        return (int) $id;
-                    })
-                    ->all();
-                $ids = array_merge($ids, $children);
-                $parents = $children;
+            // group once by parent, so a long reply chain stays fast
+            $childIds = [];
+            $activeIds = [];
+            foreach ($comments as $item) {
+                if ($item->parent_id !== null) {
+                    $childIds[(int) $item->parent_id][] = (int) $item->id;
+                }
+                if ($item->deleted_at === null) {
+                    $activeIds[(int) $item->id] = true;
+                }
             }
 
-            $ids = array_values(array_unique($ids));
-            $activeDeletedCount = count(array_intersect($ids, $activeIds));
-            DB::table('comment_reactions')->whereIn('comment_id', $ids)->delete();
-            // unlink first: InnoDB cannot cascade through more than 15 reply levels
-            PostComment::whereIn('id', $ids)->update(['parent_id' => null]);
-            PostComment::whereIn('id', $ids)->delete();
+            $ids = [];
+            $activeDeletedCount = 0;
+            $stack = [(int) $comment->id];
+            while ($stack) {
+                $id = array_pop($stack);
+                $ids[] = $id;
+                if (isset($activeIds[$id])) {
+                    $activeDeletedCount++;
+                }
+                foreach ($childIds[$id] ?? [] as $childId) {
+                    $stack[] = $childId;
+                }
+            }
+
+            // in batches: MySQL allows a limited number of ids in one query
+            $batches = array_chunk($ids, 1000);
+            foreach ($batches as $batch) {
+                DB::table('comment_reactions')->whereIn('comment_id', $batch)->delete();
+                // unlink all first: InnoDB cannot cascade through more than 15 reply levels
+                PostComment::whereIn('id', $batch)->update(['parent_id' => null]);
+            }
+            foreach ($batches as $batch) {
+                PostComment::whereIn('id', $batch)->delete();
+            }
 
             $lockedPost->comments_count = max(
                 0,
@@ -302,7 +321,10 @@ class CommentController extends Controller
 
     private function visiblePost($postId)
     {
-        $post = Post::findOrFail($postId);
+        // posts of banned or deleted users are hidden, same as in the feed
+        $post = Post::whereHas('user', function ($query) {
+            $query->where('is_banned', false);
+        })->findOrFail($postId);
         abort_unless(
             $post->privacy === 'public' || (int) $post->user_id === (int) auth()->id(),
             403
@@ -313,11 +335,12 @@ class CommentController extends Controller
 
     private function findComment($commentId)
     {
-        return PostComment::whereNull('deleted_at')->findOrFail($commentId);
+        return PostComment::visible()->findOrFail($commentId);
     }
 
-    // Each given comment gets one flat "replies" list with all its descendants, depth-first
-    private function buildCommentTree($topComments)
+    // Each given comment gets one flat "replies" list with a page of its descendants, depth-first,
+    // and "replies_count" with the total
+    private function buildCommentTree($topComments, $replyOffset = 0)
     {
         if ($topComments->isEmpty()) {
             return [];
@@ -329,10 +352,7 @@ class CommentController extends Controller
         $childIds = [];
         $parentIds = PostComment::where('post_id', $postId)
             ->whereNotNull('parent_id')
-            ->whereNull('deleted_at')
-            ->whereHas('user', function ($query) {
-                $query->where('is_banned', false);
-            })
+            ->visible()
             ->orderBy('id')
             ->pluck('parent_id', 'id');
         foreach ($parentIds as $id => $parentId) {
@@ -341,6 +361,7 @@ class CommentController extends Controller
 
         // walk each thread with a stack; reversed so the lowest id is taken first
         $replyIds = [];
+        $replyTotals = [];
         foreach ($topComments as $topComment) {
             $threadIds = [];
             $stack = array_reverse($childIds[(int) $topComment->id] ?? []);
@@ -351,7 +372,8 @@ class CommentController extends Controller
                     $stack[] = $childId;
                 }
             }
-            $replyIds[(int) $topComment->id] = $threadIds;
+            $replyTotals[(int) $topComment->id] = count($threadIds);
+            $replyIds[(int) $topComment->id] = array_slice($threadIds, $replyOffset, self::REPLIES_PER_PAGE);
         }
 
         $replies = PostComment::with('user')
@@ -410,7 +432,9 @@ class CommentController extends Controller
                     $threadReplies[] = $formatComment($replies->get($id), []);
                 }
             }
-            $items[] = $formatComment($topComment, $threadReplies);
+            $item = $formatComment($topComment, $threadReplies);
+            $item['replies_count'] = $replyTotals[(int) $topComment->id];
+            $items[] = $item;
         }
 
         return $items;

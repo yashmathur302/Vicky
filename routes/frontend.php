@@ -82,24 +82,32 @@ Route::middleware(['auth:web', 'check.user', 'check.banned'])->group(function ()
      ->name('verification.send');
 
     Route::get('/posts/comments/counts', [CommentController::class, 'counts'])
+        ->middleware('throttle:comment-load')
         ->name('post.comments.counts');
     Route::get('/posts/{postId}/comments', [CommentController::class, 'index'])
+        ->middleware('throttle:comment-load')
         ->name('post.comments.index');
     Route::post('/posts/{postId}/comments', [CommentController::class, 'store'])
+        ->middleware('throttle:comment')
         ->name('post.comments.store');
 
 
     Route::get('/comments/{commentId}/replies', [CommentController::class, 'replies'])
+        ->middleware('throttle:comment-load')
         ->name('post.comments.replies');
 
     Route::patch('/comments/{commentId}', [CommentController::class, 'update'])
+        ->middleware('throttle:comment-action')
         ->name('post.comments.update');
     Route::delete('/comments/{commentId}', [CommentController::class, 'destroy'])
+        ->middleware('throttle:comment-action')
         ->name('post.comments.destroy');
 
     Route::post('/comments/{commentId}/reactions', [CommentController::class, 'react'])
+        ->middleware('throttle:comment-action')
         ->name('post.comments.react');
     Route::get('/comments/{commentId}/reactions', [CommentController::class, 'reactions'])
+        ->middleware('throttle:comment-load')
         ->name('post.comments.reactions');
 });
 

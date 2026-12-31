@@ -320,6 +320,8 @@ function initFeed() {
             var commentReplies = flatReply
                 ? []
                 : (depth === 0 ? flattenReplies(comment.replies || []) : (comment.replies || []));
+            // the server sends the first replies only; replies_count is the total
+            var replyTotal = Math.max(Number(comment.replies_count) || 0, commentReplies.length);
             var node = document.createElement('div');
             node.className = 'feed-post-comment';
             node.dataset.commentId = comment.id;
@@ -506,17 +508,17 @@ function initFeed() {
             menuWrap.appendChild(menu);
             actions.appendChild(menuWrap);
             var repliesControls = null;
-            if (commentReplies.length) {
+            if (replyTotal) {
                 repliesControls = document.createElement('div');
                 repliesControls.className = 'feed-post-comment-replies-controls';
                 var repliesToggle = addCommentButton(
                     repliesControls,
-                    'View all (' + commentReplies.length + ')',
+                    'View all (' + replyTotal + ')',
                     'data-replies-toggle',
                     comment.id
                 );
                 repliesToggle.className = 'feed-post-comment-action feed-post-comment-replies-toggle';
-                repliesToggle.dataset.replyCount = commentReplies.length;
+                repliesToggle.dataset.replyCount = replyTotal;
                 repliesToggle.setAttribute('aria-expanded', 'false');
             }
             if (reactionCount) {
@@ -547,6 +549,9 @@ function initFeed() {
             if (depth === 0) { replies.classList.add('feed-post-comment-replies-nested'); }
             replies.hidden = true;
             replies._replyData = commentReplies;
+            replies._replyTotal = replyTotal;
+            replies._replyOffset = commentReplies.length;
+            replies._commentId = comment.id;
             replies._replyDepth = depth + 1;
             row.appendChild(content);
             node.appendChild(row);
@@ -579,7 +584,7 @@ function initFeed() {
 
             replies._visibleReplyCount = end;
             if (typeof window.refreshLiveTimes === 'function') { window.refreshLiveTimes(replies); }
-            if (end < replyData.length) {
+            if (end < replyData.length || replies._replyOffset < replies._replyTotal) {
                 if (!moreButton) {
                     moreButton = document.createElement('button');
                     moreButton.type = 'button';
@@ -593,6 +598,45 @@ function initFeed() {
             } else if (moreButton) {
                 moreButton.hidden = true;
             }
+        }
+
+        // "View more replies": show the replies we already have, then fetch the next ones from the backend
+        function loadMoreReplies(replies, post, button) {
+            if ((replies._visibleReplyCount || 0) < replies._replyData.length) {
+                appendReplyBatch(replies, post, true);
+                return;
+            }
+            if (replies._repliesLoading) { return; }
+
+            var url = post.dataset.commentActionUrl.replace('__COMMENT_ID__', replies._commentId) +
+                '/replies?offset=' + replies._replyOffset;
+            replies._repliesLoading = true;
+            button.disabled = true;
+
+            commentRequest(url, 'GET').then(function (data) {
+                var fetched = data.comments || [];
+                var shownIds = {};
+                replies._replyData.forEach(function (reply) { shownIds[reply.id] = true; });
+
+                replies._replyOffset += fetched.length;
+                // nothing came back: replies were deleted meanwhile, so stop asking
+                replies._replyTotal = fetched.length ? data.replies_count : replies._replyOffset;
+                // a reply added meanwhile can shift the list, so skip the ones already shown
+                replies._replyData = replies._replyData.concat(fetched.filter(function (reply) {
+                    return !shownIds[reply.id];
+                }));
+
+                if (replies._visibleReplyCount < replies._replyData.length) {
+                    appendReplyBatch(replies, post, true);
+                } else {
+                    button.hidden = replies._replyOffset >= replies._replyTotal;
+                }
+            }).catch(function (err) {
+                if (err.message !== 'auth') { window.showToastMessage('error', err.message); }
+            }).finally(function () {
+                replies._repliesLoading = false;
+                button.disabled = false;
+            });
         }
 
         function commentsPageUrl(post, params) {
@@ -983,7 +1027,7 @@ function initFeed() {
             var moreRepliesButton = e.target.closest('[data-replies-load-more]');
             if (moreRepliesButton) {
                 var replyThread = moreRepliesButton.closest('.feed-post-comment-replies');
-                appendReplyBatch(replyThread, moreRepliesButton.closest('.feed-post'), true);
+                loadMoreReplies(replyThread, moreRepliesButton.closest('.feed-post'), moreRepliesButton);
                 return;
             }
 
