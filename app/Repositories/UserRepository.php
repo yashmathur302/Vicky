@@ -4,6 +4,8 @@ namespace App\Repositories;
 
 use App\Models\LoginHistory;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Validation\ValidationException;
 
 class UserRepository
 {
@@ -49,7 +51,14 @@ class UserRepository
 
     public function save(User $user): User
     {
-        $user->save();
+        try {
+            $user->save();
+        } catch (UniqueConstraintViolationException $e) {
+            // Someone else took it after the form check (requests sent at the same moment)
+            $field = str_contains($e->getMessage(), 'users_email_hash_unique') ? 'email' : 'username';
+
+            throw ValidationException::withMessages([$field => "The {$field} has already been taken."]);
+        }
 
         return $user;
     }

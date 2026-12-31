@@ -15,6 +15,7 @@ use App\Models\SecuritySetting;
 use App\Models\User;
 use App\Models\UserInfo;
 use App\Repositories\PasswordResetRepository;
+use App\Repositories\UserRepository;
 use App\Support\SmartLog;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\URL;
 
 class UserService
 {
-    public function __construct(private PasswordResetRepository $passwordResets)
+    public function __construct(private PasswordResetRepository $passwordResets, private UserRepository $users)
     {
     }
 
@@ -57,6 +58,8 @@ class UserService
         $filesToDelete = [];
 
         DB::transaction(function () use ($user, $data, $email, $emailChanged, $wasBanned, &$isNewlyVerified, &$filesToDelete) {
+            $this->users->freeUsernameFromDeleted($data['username'], $email);
+
             $user->name = $data['name'];
             $user->email = $email;
             $user->username = $data['username'];
@@ -80,7 +83,7 @@ class UserService
                 $user->signOutEverywhere();
             }
 
-            $user->save();
+            $this->users->save($user);
 
             $userInfo = UserInfo::firstOrNew(['user_id' => $user->id]);
             $userInfo->bio = $data['bio'] ?? null;

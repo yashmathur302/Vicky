@@ -12,6 +12,7 @@ use App\Services\Admin\UserService;
 use App\Services\Frontend\Auth\RegisterService;
 use App\Support\SmartLog;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -47,6 +48,8 @@ class UserController extends Controller
     {
         try {
             $user = $registerService->register($request->validated());
+        } catch (ValidationException $e) {
+            throw $e; // username or email just taken
         } catch (\Throwable $th) {
             SmartLog::throttledError('User Creation Error: ' . $th->getMessage(), [], 60);
 
@@ -78,6 +81,8 @@ class UserController extends Controller
 
         try {
             $this->userService->update($user, array_merge($request->validated(), $request->flags()));
+        } catch (ValidationException $e) {
+            throw $e; // username or email just taken
         } catch (\Throwable $th) {
             SmartLog::throttledError('User Update Error: ' . $th->getMessage(), [], 60);
 

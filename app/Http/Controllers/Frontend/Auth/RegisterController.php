@@ -9,6 +9,7 @@ use App\Services\Frontend\Auth\RegisterService;
 use App\Services\EmailService;
 use App\Support\SmartLog;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class RegisterController extends Controller
 {
@@ -25,6 +26,8 @@ class RegisterController extends Controller
     {
         try {
             $user = $this->registerService->register($request->validated());
+        } catch (ValidationException $e) {
+            throw $e; // username or email just taken
         } catch (\Throwable $th) {
             SmartLog::throttledError('Frontend Registration Error: ' . $th->getMessage(), [], 60);
 

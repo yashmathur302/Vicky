@@ -42,6 +42,6 @@ class RegisterService
             $user->account_status = 'active';
 
             return $this->users->save($user);
-        });
+        }, 3); // tries again if MySQL reports a deadlock
     }
 }
